@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/helio-logo.png" alt="Helio" width="420">
+</p>
+
 # Helio
 
 A lightweight desktop UI library for C# on top of SDL2, built for **NativeAOT**.
