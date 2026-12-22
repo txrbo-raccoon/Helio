@@ -373,7 +373,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     };
 
     private readonly Dictionary<CursorShape, nint> _cursors = [];
-    private CursorShape _cursor = CursorShape.Arrow;
+    // null until the first update: SDL's X11 default cursor inherits the root window's, which rootless XWayland (Cutefish, others) leaves blank,
+    // so the arrow must be set explicitly
+    private CursorShape? _cursor;
 
     // the cursor of the window under the mouse
     private void UpdateCursor()
