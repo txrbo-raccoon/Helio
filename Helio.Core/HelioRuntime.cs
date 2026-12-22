@@ -37,6 +37,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     /// </summary>
     public event Action<Exception>? UnhandledException;
 
+    // Invoke (and so Open) calls SDL_PushEvent before Run: the Linux/macOS sonames must resolve from the start
+    public HelioRuntime() => SdlLibraries.Register();
+
     /// <summary>
     /// Runs the loop on a new thread
     /// </summary>

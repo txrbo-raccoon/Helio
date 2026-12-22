@@ -13,7 +13,50 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     public static string FontPath { get; set; } =
         OperatingSystem.IsWindows() ? @"C:\Windows\Fonts\segoeui.ttf" :
         OperatingSystem.IsMacOS() ? "/System/Library/Fonts/Supplemental/Arial.ttf" :
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        LinuxFont();
+
+    // distros put the same fonts in different folders (Debian truetype/dejavu, Arch TTF, Fedora dejavu-sans-fonts); fontconfig knows the rest
+    private static string LinuxFont()
+    {
+        string[] candidates =
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        ];
+
+        foreach (var path in candidates)
+            if (File.Exists(path))
+                return path;
+
+        try
+        {
+            using var fc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("fc-match", ["-f", "%{file}", "sans-serif:style=Regular"])
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            });
+            if (fc is not null)
+            {
+                string path = fc.StandardOutput.ReadToEnd().Trim();
+                fc.WaitForExit();
+                if (File.Exists(path))
+                    return path;
+            }
+        }
+        catch (Exception)
+        {
+            // no fontconfig: the error will name the most common path
+        }
+
+        return candidates[0];
+    }
 
     private readonly nint _renderer;
     private readonly Dictionary<int, nint> _fonts = [];

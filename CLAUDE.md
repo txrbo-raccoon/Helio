@@ -108,7 +108,7 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - `SdlRenderContext.Scale` multiplies every coordinate (rect edges rounded separately, so neighbours meet without gaps), rasterizes text at the scaled font size (sharp, not stretched) and returns measurements in units. `DrawRect` lines are `(int)Scale` pixels thick.
 - `DrawLine` (`SDL_RenderDrawLine`, as many parallel pixel lines as `(int)Scale`).
 - Circles and arrows are drawn from rectangles (`Shapes`, `shortcut:` aliased).
-- Font: `SdlRenderContext.FontPath` (static). It defaults to a system font per OS (segoeui.ttf on Windows) and can be overridden before the first window opens. Fonts are cached per size and closed in `SdlWindow.Dispose`, before `TTF_Quit`.
+- Font: `SdlRenderContext.FontPath` (static). It defaults to a system font per OS (segoeui.ttf on Windows; on Linux the first DejaVu/Noto/Liberation Sans found in the Debian, Arch and Fedora folders, else `fc-match sans-serif`) and can be overridden before the first window opens. Fonts are cached per size and closed in `SdlWindow.Dispose`, before `TTF_Quit`.
 - Text is cached per (text, pixel font size): the width for `MeasureText` and a white texture tinted with color/alpha mod per draw, so colors share it. Past 1024 entries, `EndFrame` (called by `SdlWindow.RenderFrame`) frees the ones the last frame didn't use.
 - `SdlWindow.Title` and `SdlWindow.DarkTitleBar` (Windows `DwmSetWindowAttribute`, a no-op elsewhere) only call native code when their value changes. The runtime sets both from the `Window` every frame. `Window.Icon` (image path through `Assets`; empty, unreadable or undecodable falls back to `Helio.Core/default-appicon.png`, an embedded resource) goes through `SdlWindow.SetIcon(bytes)` when it changes.
 
@@ -119,7 +119,7 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - `ThemeMode.System`: `SystemTheme.PrefersDark()` reads the Windows registry (`AppsUseLightTheme`), macOS `defaults read -g AppleInterfaceStyle`, or Linux `gsettings` (GNOME only, `shortcut:`). It runs lazily per window and again after the window gains focus.
 - Exceptions go to `UnhandledException`. With no subscriber they are rethrown and stop the runtime.
 - The SDL2-CS binding is old: no `*F` render APIs, and `SDL_MouseWheelEvent` lacks `direction`. The direction is therefore read from raw offset 24 (`WheelDirection`).
-- `SdlLibraries.Register()` must run before the first SDL call (`Run()` does it). It maps `SDL2.dll`/`SDL2_ttf.dll`/`SDL2_image.dll` to `libSDL2-2.0.so.0` / `libSDL2-2.0.0.dylib` (and the ttf/image equivalents).
+- `SdlLibraries.Register()` must run before the first SDL call (the `HelioRuntime` constructor does it, since `Open`/`Invoke` call `SDL_PushEvent` before `Run()`; Windows loads `SDL2.dll` without it, so a missing call only fails on Linux/macOS). It maps `SDL2.dll`/`SDL2_ttf.dll`/`SDL2_image.dll` to `libSDL2-2.0.so.0` / `libSDL2-2.0.0.dylib` (and the ttf/image equivalents).
 
 ### Layout XML (`*.helio.xml`)
 ```xml
@@ -189,7 +189,7 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - CSS-lite styling, light/dark themes with `ThemeMode.System` (Windows, macOS, GNOME), dark title bar on Windows. Verified under NativeAOT.
 - Designer first version: palette, hierarchy, canvas (select, move, resize, place, delete), property grid, save to the file given on the command line. `LayoutWriter` round-trips.
 - NuGet packages (`dotnet pack Helio.sln -c Release -o <dir>`): `Helio.Rendering` (natives in `runtimes/`, licenses), `Helio.Controls`, `Helio.Core` (with the generator and the layout targets) and `Helio.Diagnostics`; shared icon (`docs/helio-icon.png`), package README (`docs/nuget/README.md`) and XML docs from `Directory.Build.props`. Verified with a consumer from a local feed that only references `Helio.Core`: layout compiled, window ran, NativeAOT publish 2.5 MB with no IL warnings.
-- xunit test project with 283 tests, all passing.
+- xunit test project with 286 tests, all passing.
 - Roadmap phase 1 (text input): `TextBox` selection, clipboard, word/grapheme navigation, multiline. Verified with real SDL (injected key events + system clipboard) and NativeAOT.
 - Roadmap phase 2 (keyboard): Tab order, `PreviewKeyDown`, menu shortcuts, access keys and keyboard navigation, default/cancel buttons, radio arrows. The designer and sample menus use them (Ctrl+N/O/S, Ctrl+Shift+S, F5 preview, F1). Verified with real SDL (injected keys, underline pixels) and NativeAOT.
 - Roadmap phase 3 (specialized inputs): `decimal` in layouts, `NumericUpDown` on `TextBox` with culture formats (currency with `Format="C2"`, no separate class), `MaskedTextBox`, `DatePicker` + `MonthCalendar`, `ErrorText`/`:invalid`. Verified with real SDL screenshots in light and dark (es-ES) and NativeAOT (ICU cultures load).
