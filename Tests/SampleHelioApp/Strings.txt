@@ -1,0 +1,5 @@
+# default (Spanish) texts for {Loc Key}; Strings.en.txt overrides them in English
+NamePlaceholder = Escribe tu nombre
+Greet = Saludar
+GreetTip = Muestra un saludo (Enter)
+ShowPanel = Mostrar panel

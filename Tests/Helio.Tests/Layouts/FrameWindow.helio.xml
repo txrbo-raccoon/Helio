@@ -1,0 +1,4 @@
+<Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x" xmlns:t="clr-namespace:Helio.Tests.Layouts" x:Class="Helio.Tests.Layouts.FrameWindow" Size="400,200">
+    <t:AddressFrame x:Name="home" Position="10,10" Size="380,70" Anchor="Top,Left,Right" />
+    <t:AddressFrame x:Name="work" Position="10,100" />
+</Window>

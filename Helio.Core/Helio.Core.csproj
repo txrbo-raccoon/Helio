@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <Description>Lightweight, NativeAOT-compatible UI library for .NET built on SDL2. Reference this package to get the runtime, controls and rendering.</Description>
+        <!-- SDL text input arrives in a fixed byte buffer -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Helio.Controls\Helio.Controls.csproj" />
+    </ItemGroup>
+
+</Project>

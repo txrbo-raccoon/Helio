@@ -1,0 +1,25 @@
+<!-- the features added for the gaps the validation app found -->
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        x:Class="Helio.Tests.Layouts.GapWindow"
+        Size="800,600">
+    <FlowPanel x:Name="items" ItemsSource="{Binding Items}" Size="300,200">
+        <x:ItemTemplate>
+            <Button Text="{Binding Name}" ToolTip="{Binding Price, StringFormat='{0:0.00} EUR'}" Size="80,30" Click="OnItem" />
+        </x:ItemTemplate>
+    </FlowPanel>
+    <Label x:Name="total" Text="{Binding Total, StringFormat=0.00}" Position="0,210" />
+    <Label x:Name="shout" Text="{Binding Letter, Converter=Shout}" Position="0,240" />
+    <Label x:Name="count" Text="{Binding Converter=Describe}" Position="0,270" />
+    <ComboBox x:Name="combo" Items="a; b; c" SelectedItem="{Binding Letter}" Position="320,0" Size="100,26" />
+    <DataGrid x:Name="grid" ItemsSource="{Binding Items}" SelectedItem="{Binding Current}" FilterText="{Binding Search}" Position="320,40" Size="300,150">
+        <DataGridTextColumn Header="Name" Binding="{Binding Name}" />
+        <DataGridTextColumn Header="Row" Binding="{Binding}" />
+    </DataGrid>
+    <GridPanel x:Name="form" ColumnWidths="100, *, 2*" Padding="0" ColumnSpacing="0" Position="0,300" Size="400,100">
+        <Label Text="A" />
+        <TextBox Size="10,26" />
+        <TextBox Size="10,26" />
+    </GridPanel>
+    <Label x:Name="right" Text="a&#10;longer" AutoSize="false" TextAlign="Right" Position="0,420" Size="100,40" />
+</Window>

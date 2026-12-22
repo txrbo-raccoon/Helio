@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <PublishAot>true</PublishAot>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Core\Helio.Core.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="**\*.helio.xml" />
+      <None Include="Pos.css" CopyToOutputDirectory="PreserveNewest" />
+      <None Include="..\..\Tests\SampleHelioApp\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

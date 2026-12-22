@@ -1,0 +1,33 @@
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        x:Class="Helio.Tests.Layouts.BindingWindow"
+        Size="600,400">
+    <MenuBar x:Name="menu" Size="600,24">
+        <MenuItem Text="&amp;Archivo">
+            <MenuItem x:Name="save" Text="&amp;Guardar" Shortcut="Ctrl+S" Click="OnSave" />
+            <MenuItem Text="-" />
+            <MenuItem Text="Salir" Shortcut="Alt+F4" />
+        </MenuItem>
+    </MenuBar>
+    <TextBox x:Name="name" Text="{Binding Model.Customer.Name}" Position="0,30" Size="200,26" />
+    <Label x:Name="quantityText" Text="{Binding Model.Quantity}" Position="0,60" />
+    <NumericUpDown x:Name="quantity" Value="{Binding Model.Quantity}" Maximum="1000" Position="0,90" Size="100,26" />
+    <CheckBox x:Name="active" Text="Activo" Checked="{Binding Model.Active, Mode=OneWay}" Position="0,120" />
+    <DatePicker x:Name="date" Value="{Binding Model.Date}" Position="0,150" Size="130,26" />
+    <ListBox x:Name="fruits" Items="{Binding Model.Fruits}" Position="210,30" Size="120,80" />
+    <ComboBox x:Name="color" Items="Rojo; Verde; Azul" SelectedIndex="{Binding Model.ColorIndex}" Position="210,120" Size="120,26" />
+    <Chart x:Name="sales" Values="{Binding Model.Sales}" Labels="Ene; Feb; Mar" Position="470,30" Size="120,100" />
+    <Chart x:Name="fixedChart" Kind="Line" Values="3; 5.5" Position="470,140" Size="120,100" />
+    <Label x:Name="greeting" Text="{Loc Greeting}" Position="470,250" />
+    <TreeView x:Name="tree" Position="340,30" Size="120,120">
+        <TreeNode Text="Raíz">
+            <TreeNode Text="Hoja" IsExpanded="false" />
+        </TreeNode>
+    </TreeView>
+    <DataGrid x:Name="grid" ItemsSource="{Binding Model.Products}" Position="0,190" Size="460,150">
+        <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" />
+        <DataGridNumberColumn Header="Precio" Format="N2" Culture="en-US" Binding="{Binding Price}" />
+        <DataGridTextColumn Header="Cliente" Binding="{Binding Customer.Name, Mode=OneWay}" />
+        <DataGridComboColumn Header="Familia" Items="Bebidas; Tapas" Binding="{Binding Family}" />
+    </DataGrid>
+</Window>

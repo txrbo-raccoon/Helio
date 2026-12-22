@@ -1,0 +1,14 @@
+<!-- a frame (like Delphi's TFrame): a layout with a non-Window root, used in MainWindow as <t:AddressFrame /> -->
+<GroupBox xmlns="urn:helio:ui"
+          xmlns:x="urn:helio:x"
+          x:Class="SampleHelioApp.AddressFrame"
+          Text="Dirección" Size="390,130">
+    <GridPanel Position="8,22" Size="374,100" Anchor="Top,Left,Right" ColumnWidths="80, *" RowSpacing="6">
+        <Label Text="Calle" />
+        <TextBox x:Name="street" Size="10,26" />
+        <Label Text="C. postal" />
+        <MaskedTextBox x:Name="postalCode" Mask="00000" Size="10,26" />
+        <Label Text="Ciudad" />
+        <TextBox x:Name="city" Size="10,26" />
+    </GridPanel>
+</GroupBox>

@@ -1,0 +1,16 @@
+/* Helio TPV theme on top of the default one: a green accent, a dark top bar, large totals */
+:root { --accent: #0A7D5A; }
+
+.bar { background-color: #1F2937; }
+.brand { color: #FFFFFF; font-size: 22; }
+.status { color: #D1D5DB; font-size: 16; }
+
+.family { font-size: 16; }
+.family.selected { background-color: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+.product { font-size: 13; }
+
+.ticket { background-color: var(--surface); }
+.total { font-size: 34; }
+.change { font-size: 28; color: var(--accent); }
+.pay { background-color: var(--accent); color: #FFFFFF; font-size: 20; }
+.pay:hover { background-color: #0E9A70; }

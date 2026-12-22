@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <Description>Controls for Helio, the lightweight AOT-compatible UI library: Window, Panel, Label, Button, CheckBox and TextBox.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Helio.Rendering\Helio.Rendering.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- HelioRuntime drives the lifecycle hooks -->
+      <InternalsVisibleTo Include="Helio.Core" />
+    </ItemGroup>
+
+</Project>

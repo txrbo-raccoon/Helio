@@ -1,0 +1,475 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Numerics;
+using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
+using Helio.Controls;
+using Helio.Rendering;
+using SDL2;
+using static SDL2.SDL;
+
+namespace Helio.Core;
+
+/// <summary>
+/// Owns SDL and every window. All SDL calls and control tree changes happen on the runtime thread;
+/// use <see cref="Invoke"/> from any other thread.
+/// </summary>
+public sealed class HelioRuntime : IWindowHost, IClipboard
+{
+    private const int FrameMs = 16;
+    // nothing to draw: wait this long for an event; Invoke wakes the loop sooner
+    private const int IdleMs = 500;
+
+    private readonly ConcurrentQueue<Action> _queue = new();
+    private readonly Dictionary<uint, (Window Window, SdlWindow Native)> _windows = [];
+    // windows whose SystemPrefersDark is current; cleared when a window gains focus, since the user may have switched themes meanwhile
+    private readonly HashSet<Window> _themeChecked = [];
+    private Thread? _thread;
+    private bool _stopping;
+    // the finger being followed; others are ignored until it lifts
+    private long? _finger;
+
+    // SDL2 2.0.18+ sends it; SDL2-CS predates it
+    private const SDL_WindowEventID DisplayChanged = (SDL_WindowEventID)18;
+
+    /// <summary>
+    /// Exceptions thrown by event handlers, render actions or invoked work. When nobody subscribes they are rethrown and stop the runtime.
+    /// </summary>
+    public event Action<Exception>? UnhandledException;
+
+    /// <summary>
+    /// Runs the loop on a new thread
+    /// </summary>
+    public void Start()
+    {
+        if (_thread is not null)
+            throw new InvalidOperationException("Runtime already started");
+
+        _thread = new Thread(Run) { Name = "Helio" };
+        _thread.Start();
+    }
+
+    /// <summary>
+    /// Blocks until the runtime thread exits
+    /// </summary>
+    public void Join() => _thread?.Join();
+
+    /// <summary>
+    /// Queues work for the runtime thread and wakes it. Safe to call before the loop starts.
+    /// </summary>
+    public void Invoke(Action action)
+    {
+        _queue.Enqueue(action);
+
+        // SDL_PushEvent is thread-safe; before SDL_Init it just fails and the loop drains the queue on its first turn
+        var wake = new SDL_Event { type = SDL_EventType.SDL_USEREVENT };
+        SDL_PushEvent(ref wake);
+    }
+
+    public void Open(Window window) => Invoke(() => OpenWindow(window));
+
+    /// <summary>
+    /// Asks the window to close; its <see cref="Window.Closing"/> handlers can refuse
+    /// </summary>
+    public void Close(Window window) => Invoke(() => RequestClose(window));
+
+    public void Stop() => Invoke(() => _stopping = true);
+
+    string IClipboard.Text { get => SdlClipboard.Text; set => SdlClipboard.Text = value; }
+
+    int IWindowHost.DisplayCount => SdlWindow.DisplayCount;
+
+    /// <summary>
+    /// Runs the loop on the calling thread until the last window closes or <see cref="Stop"/> is called
+    /// </summary>
+    public void Run()
+    {
+        SdlLibraries.Register();
+
+        // real pixels on high-DPI Windows screens instead of a blurry bitmap stretch; Window.Scale does the scaling
+        SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+        // fingers arrive as finger events only, which Window turns into taps and pans
+        SDL_SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
+        // closing the last window goes through Window.Closing like any other; SDL_QUIT then only means the OS is quitting
+        SDL_SetHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0");
+
+        if (SDL_Init(SDL_INIT_VIDEO) < 0)
+            throw new InvalidOperationException($"Couldn't initialize SDL: {SDL_GetError()}");
+
+        bool ttfReady = false;
+
+        try
+        {
+            if (SDL_ttf.TTF_Init() < 0)
+                throw new InvalidOperationException($"Couldn't initialize SDL_TTF: {SDL_GetError()}");
+
+            ttfReady = true;
+            SDL_StartTextInput();
+            var clock = Stopwatch.StartNew();
+
+            while (!_stopping)
+            {
+                // waiting instead of polling keeps an idle app off the CPU; frames are drawn only after something happened
+                bool busy = _windows.Values.Any(x => x.Window.IsAnimating || x.Window.IsInvalidated);
+                bool changed = false;
+                if (SDL_WaitEventTimeout(out var evt, busy ? FrameMs : IdleMs) == 1)
+                {
+                    do Guard(() => HandleEvent(evt));
+                    while (SDL_PollEvent(out evt) == 1);
+                    changed = true;
+                    UpdateCursor();
+                }
+
+                while (_queue.TryDequeue(out var action))
+                {
+                    Guard(action);
+                    changed = true;
+                }
+
+                float elapsed = (float)clock.Elapsed.TotalSeconds;
+                clock.Restart();
+                foreach (var (window, _) in _windows.Values.ToArray())
+                    Guard(() => window.Update(elapsed));
+
+                // shortcut: any event redraws every window, not only the one it was for; track per window if many windows get slow
+                foreach (var (window, native) in _windows.Values)
+                {
+                    if (!changed && !window.IsAnimating && !window.IsInvalidated)
+                        continue;
+
+                    window.IsInvalidated = false;
+                    native.RenderFrame();
+                }
+            }
+        }
+        finally
+        {
+            foreach (var (window, _) in _windows.Values.ToArray())
+                CloseWindow(window);
+
+            foreach (var cursor in _cursors.Values)
+                SDL_FreeCursor(cursor);
+            _cursors.Clear();
+
+            // TTF_Quit would throw again if SDL2_ttf.dll failed to load, hiding the original error
+            if (ttfReady)
+                SDL_ttf.TTF_Quit();
+
+            SDL_Quit();
+        }
+    }
+
+    private void OpenWindow(Window window)
+    {
+        if (_windows.Values.Any(x => x.Window == window))
+            return;
+
+        // zero position means "let SDL center it on the window's display"
+        var native = new SdlWindow(window.Title, window.Size * SdlWindow.DisplayScale(window.Display),
+            window.Position == Vector2.Zero ? null : window.Position, display: window.Display);
+        window.SystemScale = SdlWindow.DisplayScale(native.CurrentDisplay);
+        native.Scale = window.Scale;
+        native.PixelSize = window.Size * window.Scale;
+        native.FullScreen = window.FullScreen;
+        native.ActionFailed += Report;
+        native.AddAction(new RenderAction((_, _) =>
+        {
+            // checked lazily, so apps that never use ThemeMode.System never run the detection
+            if (window.ThemeMode == ThemeMode.System && _themeChecked.Add(window))
+                window.SystemPrefersDark = SystemTheme.PrefersDark();
+
+            native.Title = window.Title;
+            native.DarkTitleBar = window.IsDarkMode;
+            native.Display = window.Display;
+            native.FullScreen = window.FullScreen;
+            if (native.Scale != window.Scale)
+            {
+                native.Scale = window.Scale;
+                // a fullscreen window keeps its pixels and gets fewer units instead
+                if (native.FullScreen)
+                    window.Size = native.PixelSize / window.Scale;
+                else
+                    native.PixelSize = window.Size * window.Scale;
+            }
+
+            window.Draw(native.Context);
+        }));
+
+        if (window.Owner is { } owner && _windows.Values.FirstOrDefault(x => x.Window == owner).Native is { } ownerNative)
+            native.SetOwner(ownerNative);
+
+        _windows[native.Id] = (window, native);
+        window.Host = this;
+        window.Clipboard = this;
+        window.TextMeasurer = native.Context;
+        window.PerformLayout();
+        window.OnCreate();
+    }
+
+    private void RequestClose(Window window)
+    {
+        if (_windows.Values.Any(x => x.Window == window) && ConfirmTree(window))
+            CloseWindow(window);
+    }
+
+    // the window and every window it owns, deepest first, must agree; one refusal keeps them all open
+    private bool ConfirmTree(Window window)
+    {
+        foreach (var (owned, _) in _windows.Values.Where(x => x.Window.Owner == window).ToArray())
+        {
+            if (!ConfirmTree(owned))
+                return false;
+        }
+
+        return window.ConfirmClosing();
+    }
+
+    private void CloseWindow(Window window)
+    {
+        var entry = _windows.FirstOrDefault(x => x.Value.Window == window);
+        if (entry.Value.Native is not { } native)
+            return;
+
+        // owned windows go first; RequestClose already asked them
+        foreach (var (owned, _) in _windows.Values.Where(x => x.Window.Owner == window).ToArray())
+            CloseWindow(owned);
+
+        _windows.Remove(entry.Key);
+        _themeChecked.Remove(window);
+        window.OnDestroy();
+        // the context's fonts close with the native window
+        window.TextMeasurer = null;
+        window.Host = null;
+        // SDL may be gone by the time the app copies from a closed window
+        window.Clipboard = new MemoryClipboard();
+        native.Dispose();
+        window.RaiseClosed();
+
+        if (_windows.Count == 0)
+            _stopping = true;
+    }
+
+    private void HandleEvent(SDL_Event evt)
+    {
+        // a window with an open modal dialog gets no input; pressing it brings the dialog forward
+        if (InputWindow(evt) is { } id && Find(id) is { } target
+            && _windows.Values.FirstOrDefault(x => x.Window.Owner == target && x.Window.IsModal).Native is { } dialog)
+        {
+            if (evt.type is SDL_EventType.SDL_MOUSEBUTTONDOWN or SDL_EventType.SDL_FINGERDOWN)
+                dialog.Raise();
+            return;
+        }
+
+        switch (evt.type)
+        {
+            // the OS is quitting: every window is asked, and the loop ends once they are all closed
+            case SDL_EventType.SDL_QUIT:
+                foreach (var (window, _) in _windows.Values.ToArray())
+                    RequestClose(window);
+                break;
+
+            case SDL_EventType.SDL_WINDOWEVENT when Find(evt.window.windowID) is { } window:
+                switch (evt.window.windowEvent)
+                {
+                    case SDL_WindowEventID.SDL_WINDOWEVENT_CLOSE:
+                        RequestClose(window);
+                        break;
+                    case SDL_WindowEventID.SDL_WINDOWEVENT_SIZE_CHANGED:
+                        window.Size = new Vector2(evt.window.data1, evt.window.data2) / window.Scale;
+                        break;
+                    case DisplayChanged:
+                        window.SystemScale = SdlWindow.DisplayScale(evt.window.data1);
+                        break;
+                    case SDL_WindowEventID.SDL_WINDOWEVENT_MOVED:
+                        window.Position = new Vector2(evt.window.data1, evt.window.data2);
+                        break;
+                    case SDL_WindowEventID.SDL_WINDOWEVENT_FOCUS_GAINED:
+                        _themeChecked.Remove(window);
+                        break;
+                }
+                break;
+
+            // touch-synthesized mouse events are skipped: fingers come as finger events
+            case SDL_EventType.SDL_MOUSEMOTION when evt.motion.which != SDL_TOUCH_MOUSEID && Find(evt.motion.windowID) is { } window:
+                window.HandleMouseMove(new Vector2(evt.motion.x, evt.motion.y) / window.Scale);
+                break;
+
+            case SDL_EventType.SDL_MOUSEBUTTONDOWN when evt.button.which != SDL_TOUCH_MOUSEID && Find(evt.button.windowID) is { } window
+                                                         && ToMouseButton(evt.button.button) is { } button:
+                window.HandleMouseDown(new Vector2(evt.button.x, evt.button.y) / window.Scale, button, ToModifiers(SDL_GetModState()));
+                break;
+
+            case SDL_EventType.SDL_MOUSEBUTTONUP when evt.button.which != SDL_TOUCH_MOUSEID && Find(evt.button.windowID) is { } window
+                                                       && ToMouseButton(evt.button.button) is { } button:
+                window.HandleMouseUp(new Vector2(evt.button.x, evt.button.y) / window.Scale, button);
+                break;
+
+            case SDL_EventType.SDL_FINGERDOWN or SDL_EventType.SDL_FINGERMOTION or SDL_EventType.SDL_FINGERUP:
+                HandleFinger(evt);
+                break;
+
+            case SDL_EventType.SDL_MOUSEWHEEL when Find(evt.wheel.windowID) is { } window:
+                window.HandleMouseWheel(new Vector2(evt.wheel.x, evt.wheel.y) * WheelDirection(evt));
+                break;
+
+            case SDL_EventType.SDL_KEYDOWN when Find(evt.key.windowID) is { } window && ToKey(evt.key.keysym.sym) is not Key.Unknown and var key:
+                window.HandleKeyDown(key, ToModifiers(evt.key.keysym.mod));
+                break;
+
+            case SDL_EventType.SDL_TEXTINPUT when Find(evt.text.windowID) is { } window:
+                unsafe
+                {
+                    window.HandleTextInput(Marshal.PtrToStringUTF8((nint)evt.text.text) ?? "");
+                }
+                break;
+        }
+    }
+
+    private Window? Find(uint windowId) => _windows.TryGetValue(windowId, out var entry) ? entry.Window : null;
+
+    private static uint? InputWindow(SDL_Event evt) => evt.type switch
+    {
+        SDL_EventType.SDL_MOUSEMOTION => evt.motion.windowID,
+        SDL_EventType.SDL_MOUSEBUTTONDOWN or SDL_EventType.SDL_MOUSEBUTTONUP => evt.button.windowID,
+        SDL_EventType.SDL_MOUSEWHEEL => evt.wheel.windowID,
+        SDL_EventType.SDL_KEYDOWN or SDL_EventType.SDL_KEYUP => evt.key.windowID,
+        SDL_EventType.SDL_TEXTINPUT => evt.text.windowID,
+        SDL_EventType.SDL_FINGERDOWN or SDL_EventType.SDL_FINGERMOTION or SDL_EventType.SDL_FINGERUP => FingerWindow(evt),
+        _ => null
+    };
+
+    private readonly Dictionary<CursorShape, nint> _cursors = [];
+    private CursorShape _cursor = CursorShape.Arrow;
+
+    // the cursor of the window under the mouse
+    private void UpdateCursor()
+    {
+        var focus = SDL_GetMouseFocus();
+        if (focus == 0 || Find(SDL_GetWindowID(focus)) is not { } window || window.CurrentCursor is var shape && shape == _cursor)
+            return;
+
+        _cursor = shape;
+        if (!_cursors.TryGetValue(shape, out var cursor))
+        {
+            _cursors[shape] = cursor = SDL_CreateSystemCursor(shape switch
+            {
+                CursorShape.IBeam => SDL_SystemCursor.SDL_SYSTEM_CURSOR_IBEAM,
+                CursorShape.Hand => SDL_SystemCursor.SDL_SYSTEM_CURSOR_HAND,
+                CursorShape.Wait => SDL_SystemCursor.SDL_SYSTEM_CURSOR_WAIT,
+                CursorShape.Crosshair => SDL_SystemCursor.SDL_SYSTEM_CURSOR_CROSSHAIR,
+                CursorShape.SizeWE => SDL_SystemCursor.SDL_SYSTEM_CURSOR_SIZEWE,
+                CursorShape.SizeNS => SDL_SystemCursor.SDL_SYSTEM_CURSOR_SIZENS,
+                CursorShape.SizeAll => SDL_SystemCursor.SDL_SYSTEM_CURSOR_SIZEALL,
+                CursorShape.No => SDL_SystemCursor.SDL_SYSTEM_CURSOR_NO,
+                _ => SDL_SystemCursor.SDL_SYSTEM_CURSOR_ARROW
+            });
+        }
+
+        SDL_SetCursor(cursor);
+    }
+
+    // one finger at a time: taps, pans and drags; pinch and other multi-finger gestures are ignored
+    private void HandleFinger(SDL_Event evt)
+    {
+        var finger = evt.tfinger;
+        if (!_windows.TryGetValue(FingerWindow(evt), out var entry))
+            return;
+
+        if (evt.type == SDL_EventType.SDL_FINGERDOWN)
+        {
+            if (_finger is not null)
+                return;
+            _finger = finger.fingerId;
+        }
+        else if (_finger != finger.fingerId)
+        {
+            return;
+        }
+
+        var (window, native) = entry;
+        // finger coordinates are 0..1 across the window
+        var point = new Vector2(finger.x, finger.y) * native.PixelSize / window.Scale;
+
+        switch (evt.type)
+        {
+            case SDL_EventType.SDL_FINGERDOWN:
+                window.HandleTouchDown(point);
+                break;
+            case SDL_EventType.SDL_FINGERMOTION:
+                window.HandleTouchMove(point);
+                break;
+            default:
+                _finger = null;
+                window.HandleTouchUp(point);
+                break;
+        }
+    }
+
+    // SDL2-CS's SDL_TouchFingerEvent predates windowID at offset 44; older SDL leaves it 0, so fall back to the focused window
+    private static unsafe uint FingerWindow(SDL_Event evt)
+    {
+        uint id = *(uint*)((byte*)&evt + 44);
+        return id != 0 ? id : SDL_GetWindowID(SDL_GetKeyboardFocus());
+    }
+
+    private void Guard(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private void Report(Exception ex)
+    {
+        if (UnhandledException is null)
+            ExceptionDispatchInfo.Throw(ex);
+
+        UnhandledException(ex);
+    }
+
+    // SDL2-CS's SDL_MouseWheelEvent predates the direction field at offset 24; 1 = SDL_MOUSEWHEEL_FLIPPED (natural scrolling)
+    private static unsafe float WheelDirection(SDL_Event evt) => *(uint*)((byte*)&evt + 24) == 1 ? -1 : 1;
+
+    private static MouseButton? ToMouseButton(byte button) => button switch
+    {
+        (byte)SDL_BUTTON_LEFT => MouseButton.Left,
+        (byte)SDL_BUTTON_MIDDLE => MouseButton.Middle,
+        (byte)SDL_BUTTON_RIGHT => MouseButton.Right,
+        _ => null
+    };
+
+    private static Key ToKey(SDL_Keycode sym) => sym switch
+    {
+        SDL_Keycode.SDLK_BACKSPACE => Key.Backspace,
+        SDL_Keycode.SDLK_DELETE => Key.Delete,
+        SDL_Keycode.SDLK_LEFT => Key.Left,
+        SDL_Keycode.SDLK_RIGHT => Key.Right,
+        SDL_Keycode.SDLK_UP => Key.Up,
+        SDL_Keycode.SDLK_DOWN => Key.Down,
+        SDL_Keycode.SDLK_HOME => Key.Home,
+        SDL_Keycode.SDLK_END => Key.End,
+        SDL_Keycode.SDLK_RETURN or SDL_Keycode.SDLK_KP_ENTER => Key.Enter,
+        SDL_Keycode.SDLK_TAB => Key.Tab,
+        SDL_Keycode.SDLK_ESCAPE => Key.Escape,
+        >= SDL_Keycode.SDLK_a and <= SDL_Keycode.SDLK_z => Key.A + (sym - SDL_Keycode.SDLK_a),
+        SDL_Keycode.SDLK_SPACE => Key.Space,
+        SDL_Keycode.SDLK_PAGEUP => Key.PageUp,
+        SDL_Keycode.SDLK_PAGEDOWN => Key.PageDown,
+        >= SDL_Keycode.SDLK_F1 and <= SDL_Keycode.SDLK_F12 => Key.F1 + (sym - SDL_Keycode.SDLK_F1),
+        _ => Key.Unknown
+    };
+
+    private static KeyModifiers ToModifiers(SDL_Keymod mod)
+    {
+        // Command plays Ctrl's role on macOS (Cmd+C, Cmd+V)
+        var control = OperatingSystem.IsMacOS() ? SDL_Keymod.KMOD_GUI : SDL_Keymod.KMOD_CTRL;
+        return ((mod & SDL_Keymod.KMOD_SHIFT) != 0 ? KeyModifiers.Shift : 0)
+            | ((mod & control) != 0 ? KeyModifiers.Control : 0)
+            | ((mod & SDL_Keymod.KMOD_ALT) != 0 ? KeyModifiers.Alt : 0);
+    }
+}

@@ -1,0 +1,4 @@
+NamePlaceholder = Type your name
+Greet = Greet
+GreetTip = Shows a greeting (Enter)
+ShowPanel = Show panel

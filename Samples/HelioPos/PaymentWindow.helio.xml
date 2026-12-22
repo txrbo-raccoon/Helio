@@ -1,0 +1,16 @@
+<!-- modal payment: type the amount handed over on the keypad, see the change -->
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        x:Class="HelioPos.PaymentWindow"
+        Title="Cobrar" Size="420,430" TouchMode="true" StylesheetFiles="Pos.css">
+    <Label Text="Total a cobrar" Position="24,16" />
+    <Label Text="{Binding Total, StringFormat=C2}" StyleClass="total" Position="24,36" />
+    <Label Text="Entregado" Position="24,96" />
+    <NumericUpDown x:Name="given" Value="{Binding Given}" Format="C2" Culture="es-ES" Maximum="100000" ShowButtons="false"
+                   KeyboardKind="None" Position="24,120" Size="200,44" />
+    <Label Text="Cambio" Position="240,96" />
+    <Label Text="{Binding Change, StringFormat=C2}" StyleClass="change" Position="240,120" />
+    <OnScreenKeyboard Layout="Number" Position="24,180" Size="260,212" />
+    <Button Text="Cobrar" StyleClass="pay" IsDefault="true" Position="296,180" Size="100,100" Click="OnPay" />
+    <Button Text="Cancelar" IsCancel="true" Position="296,292" Size="100,100" Click="OnCancel" />
+</Window>

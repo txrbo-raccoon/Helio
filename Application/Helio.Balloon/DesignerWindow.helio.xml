@@ -1,0 +1,21 @@
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        xmlns:b="clr-namespace:Helio.Balloon"
+        x:Class="Helio.Balloon.DesignerWindow"
+        Title="Balloon" Size="1200,720" ThemeMode="System">
+    <MenuBar x:Name="menu" Position="0,0" Size="1200,24" Anchor="Top,Left,Right" />
+
+    <Label Text="Palette" Position="8,32" />
+    <ListBox x:Name="palette" Position="8,52" Size="180,250" SelectionChanged="OnPaletteChanged" />
+
+    <Label Text="Hierarchy" Position="8,310" />
+    <TreeView x:Name="hierarchy" Position="8,330" Size="180,350" Anchor="Top,Bottom,Left" SelectionChanged="OnHierarchyChanged" />
+
+    <b:DesignCanvas x:Name="canvas" Position="196,32" Size="676,648" Anchor="All"
+                    SelectionChanged="OnCanvasSelectionChanged" Changed="OnCanvasChanged" />
+
+    <Label Text="Properties" Position="880,32" Anchor="Top,Right" />
+    <b:PropertyGrid x:Name="properties" Position="880,52" Size="312,628" Anchor="Top,Bottom,Right" />
+
+    <Label x:Name="status" Position="8,692" Anchor="Bottom,Left" />
+</Window>

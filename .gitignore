@@ -1,0 +1,32 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+artifacts/
+*.nupkg
+*.snupkg
+
+# Tests
+TestResults/
+*.trx
+coverage*.xml
+coverage*.json
+
+# IDEs
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+*.DotSettings.user
+
+# Claude Code local settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Native libraries under Helio.Rendering/runtimes/ are part of the repo: never ignore *.dll, *.so* or *.dylib globally

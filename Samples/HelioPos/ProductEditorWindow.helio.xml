@@ -1,0 +1,56 @@
+<!-- ERP form: searchable product grid with in-place editing, and a detail card bound to the grid's selection -->
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        x:Class="HelioPos.ProductEditorWindow"
+        Title="Productos" Size="980,600" StylesheetFiles="Pos.css">
+    <MenuBar Dock="Top">
+        <MenuItem Text="&amp;Archivo">
+            <MenuItem Text="&amp;Guardar" Shortcut="Ctrl+S" Click="OnSave" />
+            <MenuItem Text="-" />
+            <MenuItem Text="&amp;Cerrar" Click="OnCloseClick" />
+        </MenuItem>
+        <MenuItem Text="&amp;Producto">
+            <MenuItem Text="&amp;Nuevo" Shortcut="Ctrl+N" Click="OnNew" />
+            <!-- a plain Delete shortcut: it doesn't fire while a text box has the focus -->
+            <MenuItem Text="&amp;Eliminar" Shortcut="Delete" Click="OnDelete" />
+        </MenuItem>
+    </MenuBar>
+
+    <Panel Dock="Top" Size="10,48">
+        <Label Text="Buscar" Position="12,15" />
+        <TextBox Text="{Binding Filter}" PlaceholderText="Cualquier columna" Position="70,10" Size="260,28" />
+        <Label Text="{Binding Catalog.Products.Count, StringFormat='{0} productos en total'}" Position="344,15" />
+    </Panel>
+
+    <Label x:Name="status" Dock="Bottom" Margin="8" />
+
+    <GroupBox Text="Ficha" Dock="Right" Size="330,10" Margin="8" Enabled="{Binding HasSelection}">
+        <GridPanel Dock="Fill" ColumnWidths="80, *" Padding="12" RowSpacing="12">
+            <Label Text="Nombre" />
+            <TextBox x:Name="name" Text="{Binding Selected.Name}" ErrorText="{Binding NameError}" Size="10,28" />
+            <Label Text="Familia" />
+            <ComboBox Items="Bebidas; Cafés; Bollería; Tapas" SelectedItem="{Binding Selected.Family}" Size="10,28" />
+            <Label Text="Precio" />
+            <NumericUpDown Value="{Binding Selected.Price}" Format="C2" Culture="es-ES" Maximum="10000" Increment="0.1" Size="10,28" />
+            <Label Text="IVA %" />
+            <NumericUpDown Value="{Binding Selected.VatRate}" Maximum="100" Size="10,28" />
+            <Label Text="Stock" />
+            <NumericUpDown Value="{Binding Selected.Stock}" Maximum="100000" Size="10,28" />
+            <Label Text="" />
+            <CheckBox Text="Activo (se vende en el TPV)" Checked="{Binding Selected.Active}" />
+            <Button Text="Nuevo" Size="10,30" Click="OnNew" />
+            <Button Text="Eliminar" Size="10,30" Click="OnDelete" />
+        </GridPanel>
+    </GroupBox>
+
+    <DataGrid x:Name="grid" ItemsSource="{Binding Catalog.Products}" SelectedItem="{Binding Selected}" FilterText="{Binding Filter}"
+              Dock="Fill" Margin="8">
+        <DataGridNumberColumn Header="Id" Width="50" Binding="{Binding Id, Mode=OneWay}" />
+        <DataGridTextColumn Header="Nombre" Width="160" Binding="{Binding Name}" />
+        <DataGridComboColumn Header="Familia" Width="100" Items="Bebidas; Cafés; Bollería; Tapas" Binding="{Binding Family}" />
+        <DataGridNumberColumn Header="Precio" Width="90" Format="C2" Culture="es-ES" Minimum="0" Binding="{Binding Price}" />
+        <DataGridNumberColumn Header="IVA %" Width="60" Binding="{Binding VatRate}" />
+        <DataGridNumberColumn Header="Stock" Width="70" Binding="{Binding Stock}" />
+        <DataGridCheckColumn Header="Activo" Width="60" Binding="{Binding Active}" />
+    </DataGrid>
+</Window>

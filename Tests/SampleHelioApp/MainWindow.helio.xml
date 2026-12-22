@@ -1,0 +1,172 @@
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        xmlns:t="clr-namespace:SampleHelioApp"
+        x:Class="SampleHelioApp.MainWindow"
+        Title="Helio Sample" Size="1100,520" ThemeMode="System" StylesheetFiles="Styles.css">
+    <!-- docked: always as wide as the window, 24 px high by default -->
+    <MenuBar x:Name="menu" Dock="Top" />
+
+    <!-- left column; colors and fonts come from Styles.css -->
+    <Label Text="Helio sample" StyleClass="title" Position="20,40" />
+    <!-- {Loc Key} texts come from Strings.txt / Strings.en.txt and follow Ver > Idioma live -->
+    <TextBox x:Name="name" Position="20,80" Size="240,28" PlaceholderText="{Loc NamePlaceholder}" MaxLength="40" />
+    <Button Text="{Loc Greet}" ToolTip="{Loc GreetTip}" StyleClass="primary" IsDefault="true" Position="270,80" Size="100,28" Click="OnGreet" />
+    <Label x:Name="output" Position="20,120" />
+    <CheckBox x:Name="showPanel" Text="{Loc ShowPanel}" Position="20,155" Checked="true" CheckedChanged="OnShowPanelChanged" />
+
+    <Panel x:Name="panel" StyleClass="card" Position="20,185" Size="350,110">
+        <Label x:Name="counter" Text="Clicks: 0" Position="15,15" />
+        <Button x:Name="increment" Text="+1" ToolTip="Suma uno al contador" StyleClass="primary" Position="15,50" Size="60,28" Click="OnIncrement" />
+        <CheckBox x:Name="enableIncrement" Text="Habilitar +1" Position="90,55" Checked="true" CheckedChanged="OnEnableIncrementChanged" />
+    </Panel>
+
+    <!-- right column -->
+    <Label Text="Color del panel" Position="400,40" Anchor="Top,Right" />
+    <ComboBox x:Name="panelColor" Position="400,62" Size="260,26" Anchor="Top,Right" SelectionChanged="OnPanelColorChanged" />
+
+    <Label Text="Lista" Position="400,100" Anchor="Top,Right" />
+    <ListBox x:Name="fruits" Position="400,122" Size="125,173" Anchor="Top,Right" SelectionChanged="OnFruitChanged" />
+
+    <Label Text="Árbol" Position="535,100" Anchor="Top,Right" />
+    <TreeView x:Name="tree" Position="535,122" Size="125,173" Anchor="Top,Right" SelectionChanged="OnTreeChanged" />
+
+    <!-- bottom -->
+    <Label Text="ScrollPanel (rueda o barras)" Position="20,305" />
+    <ScrollPanel x:Name="scroll" Position="20,327" Size="640,150" Anchor="All" />
+
+    <!-- far right: the newer controls, in tabs -->
+    <TabControl x:Name="tabs" Position="670,40" Size="420,440" Anchor="Top,Bottom,Right" SelectedIndexChanged="OnTabChanged">
+        <TabPage Text="Entradas">
+            <GroupBox Text="Preferencias" Position="10,8" Size="328,130">
+                <!-- one parent, two independent groups -->
+                <Label Text="Tamaño" Position="12,26" />
+                <RadioButton Text="Pequeño" GroupName="Tamaño" Position="12,50" CheckedChanged="OnOptionChanged" />
+                <RadioButton Text="Mediano" GroupName="Tamaño" Position="12,74" Checked="true" CheckedChanged="OnOptionChanged" />
+                <RadioButton Text="Grande" GroupName="Tamaño" Position="12,98" CheckedChanged="OnOptionChanged" />
+                <Label Text="Prioridad" Position="170,26" />
+                <RadioButton Text="Baja" GroupName="Prioridad" Position="170,50" CheckedChanged="OnOptionChanged" />
+                <RadioButton Text="Normal" GroupName="Prioridad" Position="170,74" Checked="true" CheckedChanged="OnOptionChanged" />
+                <RadioButton Text="Alta" GroupName="Prioridad" Position="170,98" CheckedChanged="OnOptionChanged" />
+            </GroupBox>
+
+            <Label Text="Volumen" Position="10,152" />
+            <Slider x:Name="volume" Position="10,174" Size="260,24" Value="40" ValueChanged="OnVolumeChanged" />
+            <Label x:Name="volumeLabel" Text="40 %" Position="280,178" />
+
+            <Label Text="Progreso (sigue al volumen)" Position="10,212" />
+            <ProgressBar x:Name="progress" Position="10,234" Size="260,18" Value="40" />
+
+            <Label Text="Cantidad (2 € cada una)" Position="10,268" />
+            <NumericUpDown x:Name="quantity" Position="10,290" Size="120,26" Maximum="10" Increment="0.5" DecimalPlaces="1" Value="2.5" ValueChanged="OnQuantityChanged" />
+            <Label x:Name="quantityLabel" Text="Total: 5.00 €" Position="140,294" />
+
+            <Label Text="Notas (multilínea, Ctrl+C/V, Mayús+flechas)" Position="10,326" />
+            <TextBox Multiline="true" Position="10,348" Size="328,56" Anchor="Top,Left,Right" PlaceholderText="Escribe varias líneas..." />
+        </TabPage>
+
+        <TabPage Text="Datos">
+            <Label Text="NIF" Position="10,12" />
+            <MaskedTextBox x:Name="nif" Mask="00000000L" Position="110,8" Size="120,26" TextChanged="OnNifChanged" />
+            <Label Text="Teléfono" Position="10,46" />
+            <MaskedTextBox Mask="000 00 00 00" Position="110,42" Size="120,26" />
+            <Label Text="C. postal" Position="10,80" />
+            <MaskedTextBox Mask="00000" Position="110,76" Size="70,26" />
+            <Label Text="Precio" Position="10,114" />
+            <NumericUpDown Format="C2" Culture="es-ES" Maximum="99999" Increment="0.5" ShowButtons="false" Value="1234.5" Position="110,110" Size="120,26" />
+            <Label Text="Fecha" Position="10,148" />
+            <DatePicker Format="dd/MM/yyyy" Culture="es-ES" Position="110,144" Size="130,26" />
+            <MonthCalendar Culture="es-ES" Position="110,180" />
+        </TabPage>
+
+        <TabPage Text="Imagen">
+            <!-- relative to the app folder; logo.png is copied there -->
+            <ImageView x:Name="logo" Source="logo.png" Position="10,8" Size="328,190" Anchor="Top,Left,Right" />
+            <GroupBox Text="Ajuste" Position="10,210" Size="160,110">
+                <RadioButton x:Name="stretchUniform" Text="Uniform" Position="12,28" Checked="true" CheckedChanged="OnStretchChanged" />
+                <RadioButton x:Name="stretchFill" Text="Fill" Position="12,52" CheckedChanged="OnStretchChanged" />
+                <RadioButton x:Name="stretchNone" Text="None" Position="12,76" CheckedChanged="OnStretchChanged" />
+            </GroupBox>
+            <Label Text="Archivo inexistente:" Position="180,210" />
+            <ImageView Source="no-existe.png" Position="180,232" Size="158,88" />
+        </TabPage>
+
+        <TabPage Text="Docking">
+            <!-- docked in order: the top bar first, then the left panel, the Splitter right of it, and Fill gets the rest -->
+            <Panel StyleClass="card" Dock="Top" Size="10,40">
+                <Label Text="Dock=Top" Position="10,12" />
+            </Panel>
+            <Panel x:Name="sidebar" StyleClass="card green" Dock="Left" Size="120,10">
+                <Label Text="Dock=Left" Position="10,10" />
+            </Panel>
+            <Splitter MinSize="60" MinExtra="80" SplitterMoved="OnSplitterMoved" />
+            <!-- Fill: a split container whose top panel keeps its height when the window resizes -->
+            <SplitContainer Dock="Fill" Orientation="Horizontal" SplitterDistance="120" FixedPanel="Panel1" Panel2MinSize="60" SplitterMoved="OnSplitMoved">
+                <SplitterPanel StyleClass="card gray">
+                    <Label Text="SplitContainer: Panel1" Position="10,10" />
+                    <Label Text="Arrastra la barra de abajo" Position="10,34" />
+                </SplitterPanel>
+                <SplitterPanel>
+                    <Label Text="Panel2" Position="10,10" />
+                </SplitterPanel>
+            </SplitContainer>
+        </TabPage>
+
+        <TabPage Text="Tabla">
+            <!-- rows come from MainWindow.Products (1000, only visible rows are drawn); columns bind to Product -->
+            <DataGrid x:Name="grid" ItemsSource="{Binding Products}" Position="8,8" Size="398,230" Anchor="All" CellValueChanged="OnCellChanged">
+                <DataGridTextColumn Header="Producto" Width="120" Binding="{Binding Name}" />
+                <DataGridNumberColumn Header="Stock" Width="60" Binding="{Binding Stock}" />
+                <DataGridNumberColumn Header="Precio" Width="80" Format="C2" Culture="es-ES" Minimum="0" Binding="{Binding Price}" />
+                <DataGridCheckColumn Header="Activo" Width="60" Binding="{Binding Active}" />
+                <DataGridComboColumn Header="Familia" Width="100" Items="Bebidas; Cafés; Bollería; Tapas" Binding="{Binding Family}" />
+            </DataGrid>
+            <Chart Title="Ventas de la semana" Values="120; 80; 150; 95; 170; 130" Labels="Lun; Mar; Mié; Jue; Vie; Sáb" Format="C0" Culture="es-ES"
+                   Position="8,246" Size="398,122" Anchor="Bottom,Left,Right" />
+            <Button Text="Añadir producto" Position="8,376" Size="130,28" Anchor="Bottom,Left" Click="OnAddProduct" />
+            <Label Text="Productos:" Position="150,382" Anchor="Bottom,Left" />
+            <Label Text="{Binding Products.Count}" Position="250,382" Anchor="Bottom,Left" />
+        </TabPage>
+
+        <TabPage Text="Layouts">
+            <!-- layout panels place their children: no Position on them, order decides -->
+            <Label Text="FlowPanel: filas que se ajustan, alto automático (AutoSize) y Margin" Position="10,8" />
+            <FlowPanel StyleClass="card" Position="10,30" Size="328,110" Padding="6" AutoSize="true">
+                <Button Text="Uno" Size="70,28" Margin="2" />
+                <Button Text="Dos" Size="70,28" Margin="2" />
+                <Button Text="Tres" Size="70,28" Margin="2" />
+                <Button Text="Cuatro" Size="70,28" Margin="2" />
+                <Button Text="Cinco" Size="70,28" Margin="2" />
+                <Button Text="Seis" Size="70,28" Margin="2" />
+                <Button Text="Siete" Size="70,28" Margin="2" />
+                <Button Text="Ocho" Size="70,28" Margin="2" />
+            </FlowPanel>
+
+            <Label Text="GridPanel: 2 columnas iguales" Position="10,150" />
+            <GridPanel StyleClass="card" Position="10,172" Size="328,150" Padding="6" Columns="2" RowSpacing="8">
+                <Label Text="Nombre" />
+                <TextBox Size="10,26" />
+                <Label Text="Correo" />
+                <TextBox Size="10,26" />
+                <Label Text="Edad" />
+                <NumericUpDown Size="10,26" Maximum="120" Value="30" />
+                <Label Text="Suscrito" />
+                <CheckBox Text="Sí" />
+            </GridPanel>
+
+            <Label Text="FlowPanel sin ajuste: una fila horizontal" Position="10,330" />
+            <FlowPanel Position="10,352" Size="328,36" WrapContents="false" Spacing="8">
+                <Button Text="Aceptar" StyleClass="primary" Size="90,28" />
+                <Button Text="Cancelar" Size="90,28" />
+                <Button Text="Ayuda" Size="90,28" />
+            </FlowPanel>
+        </TabPage>
+        <TabPage Text="Frames">
+            <!-- the same AddressFrame twice: each instance has its own controls; Text and Position are set per use -->
+            <t:AddressFrame x:Name="shipping" Text="Envío" Position="10,8" />
+            <t:AddressFrame x:Name="billing" Text="Facturación" Position="10,150" />
+            <Button Text="Copiar envío a facturación" Position="10,292" Size="200,28" Click="OnCopyAddress" />
+        </TabPage>
+    </TabControl>
+
+    <Label x:Name="status" Text="Click derecho en el fondo para el menú contextual. Tema en el menú Tema." Position="20,490" Anchor="Bottom,Left" />
+</Window>

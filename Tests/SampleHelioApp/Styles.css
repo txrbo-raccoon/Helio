@@ -1,0 +1,40 @@
+/* Sample styles, applied on top of Helio's default theme (see Stylesheet.Default) */
+
+:root {
+    --card-blue: #EBF0FA;
+    --card-green: #E6F5E6;
+    --card-gray: #E1E1E1;
+    --scroll-area: #F5F5F5;
+    --primary: #0078D7;
+    --primary-hover: #1A88E0;
+    --primary-pressed: #005FA8;
+}
+
+/* only the colors that differ in dark mode */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --card-blue: #23304A;
+        --card-green: #233A28;
+        --card-gray: #333333;
+        --scroll-area: #262626;
+    }
+}
+
+.title { font-size: 20; }
+
+/* the panel color ComboBox swaps these classes */
+.card { background-color: var(--card-blue); }
+.card.green { background-color: var(--card-green); }
+.card.gray { background-color: var(--card-gray); }
+
+/* descendant selector: only labels inside a card */
+.card Label { font-size: 15; }
+
+Button.primary { background-color: var(--primary); border-color: var(--primary); color: White; }
+Button.primary:hover { background-color: var(--primary-hover); }
+Button.primary:pressed { background-color: var(--primary-pressed); }
+Button.primary:disabled { background-color: var(--control); border-color: var(--border); color: var(--disabled-text); }
+
+/* x:Name becomes the Id, so #scroll and #status work without extra markup */
+#scroll { background-color: var(--scroll-area); }
+#status { color: var(--accent); }

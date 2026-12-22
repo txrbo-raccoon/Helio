@@ -1,0 +1,48 @@
+<!-- POS sales screen for a touch monitor: families on top, products in the middle, the ticket on the right -->
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        x:Class="HelioPos.SalesWindow"
+        Title="Helio TPV" Size="1024,700" TouchMode="true" StylesheetFiles="Pos.css">
+    <!-- declared at the window width: anchoring moves the button by how much the docked bar grows from this -->
+    <Panel StyleClass="bar" Dock="Top" Size="1024,56">
+        <Label Text="Helio TPV" StyleClass="brand" Position="16,12" />
+        <Label x:Name="status" StyleClass="status" Position="200,18" />
+        <Button Text="Productos" ToolTip="Editor de productos (ERP)" Position="884,8" Size="124,40" Anchor="Top,Right" Click="OnProducts" />
+    </Panel>
+
+    <!-- one button per family; the selected one gets the "selected" class through a converter -->
+    <FlowPanel ItemsSource="{Binding Families}" Dock="Top" Size="10,60" Padding="8" Spacing="8" WrapContents="false">
+        <x:ItemTemplate>
+            <Button Text="{Binding Name}" StyleClass="{Binding Selected, Converter=FamilyClass}" Size="130,44" Click="OnFamily" />
+        </x:ItemTemplate>
+    </FlowPanel>
+
+    <Panel StyleClass="ticket" Dock="Right" Size="400,10">
+        <!-- docked first, so it takes the bottom edge before the grid fills the rest -->
+        <Panel Dock="Bottom" Size="10,196">
+            <Label Text="TOTAL" Position="16,8" />
+            <Label Text="{Binding Ticket.Total, StringFormat=C2}" StyleClass="total" AutoSize="false" TextAlign="Right" Position="16,26" Size="368,46" />
+            <Label Text="{Binding Ticket.Units, StringFormat='{0} uds'}" Position="16,80" />
+            <Label Text="{Binding Ticket.Vat, StringFormat='IVA incluido {0:C2}'}" AutoSize="false" TextAlign="Right" Position="184,80" Size="200,20" />
+            <Button Text="−" ToolTip="Una unidad menos" Position="16,112" Size="64,72" Click="OnLess" />
+            <Button Text="+" ToolTip="Una unidad más" Position="88,112" Size="64,72" Click="OnMore" />
+            <Button Text="Borrar" Position="160,112" Size="80,72" Click="OnRemove" />
+            <Button Text="Cobrar" StyleClass="pay" IsDefault="true" Position="248,112" Size="136,72" Click="OnPay" />
+        </Panel>
+        <DataGrid x:Name="ticket" ItemsSource="{Binding Ticket.Lines}" Dock="Fill" Margin="8">
+            <DataGridTextColumn Header="Artículo" Width="190" Binding="{Binding Name, Mode=OneWay}" />
+            <DataGridNumberColumn Header="Uds" Width="56" Minimum="1" Maximum="999" Binding="{Binding Quantity}" />
+            <DataGridNumberColumn Header="Importe" Width="120" Format="C2" Culture="es-ES" Binding="{Binding Total}" />
+        </DataGrid>
+    </Panel>
+
+    <!-- one button per product of the chosen family: name and price on two lines; the scroll panel scrolls the growing flow panel -->
+    <ScrollPanel Dock="Fill">
+        <FlowPanel ItemsSource="{Binding Shown}" Dock="Top" Size="10,10" Padding="8" Spacing="8" AutoSize="true">
+            <x:ItemTemplate>
+                <Button Text="{Binding Converter=ProductText}" ToolTip="{Binding Stock, StringFormat='Stock: {0}'}" Image="logo.png"
+                        Size="140,104" StyleClass="product" Click="OnProduct" />
+            </x:ItemTemplate>
+        </FlowPanel>
+    </ScrollPanel>
+</Window>

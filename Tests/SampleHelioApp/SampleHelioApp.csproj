@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <PublishAot>true</PublishAot>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Core\Helio.Core.csproj" />
+      <ProjectReference Include="..\..\Helio.Diagnostics\Helio.Diagnostics.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="**\*.helio.xml" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- loaded at startup by MainWindow.LoadStyles -->
+      <None Include="Styles.css" CopyToOutputDirectory="PreserveNewest" />
+      <!-- ImageView resolves relative Source paths from the app folder -->
+      <None Include="logo.png" CopyToOutputDirectory="PreserveNewest" />
+      <!-- {Loc} texts, loaded by MainWindow -->
+      <None Include="Strings*.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,13 @@
+<Window xmlns="urn:helio:ui"
+        xmlns:x="urn:helio:x"
+        xmlns:t="clr-namespace:Helio.Tests.Layouts"
+        x:Class="Helio.Tests.Layouts.TestWindow"
+        Title="Layout &quot;test&quot;" Size="400,300" BackgroundColor="#102030">
+    <Label x:Name="title" Text="Título" FontSize="20" Position="10,10" />
+    <Button x:Name="ok" Text="OK" Position="290,260" Size="100,30" Anchor="Bottom|Right" Click="OnOk" />
+    <Panel x:Name="body" Position="10,50" Size="380,200" Anchor="All" BackgroundColor="CornflowerBlue">
+        <CheckBox x:Name="agree" Text="Acepto" Position="5,5" Checked="true" CheckedChanged="OnAgreeChanged" />
+        <TextBox Position="5,40" Size="370,24" Anchor="top, left, right" Enabled="false" />
+        <t:CustomControl x:Name="custom" Level="3" Ratio="0.5" />
+    </Panel>
+</Window>

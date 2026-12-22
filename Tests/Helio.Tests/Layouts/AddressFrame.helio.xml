@@ -1,0 +1,4 @@
+<Panel xmlns="urn:helio:ui" xmlns:x="urn:helio:x" x:Class="Helio.Tests.Layouts.AddressFrame" Size="300,70" BackgroundColor="#EBF0FA">
+    <Label x:Name="caption" Text="Address" Position="8,8" />
+    <TextBox x:Name="street" Position="8,30" Size="284,28" Anchor="Top,Left,Right" />
+</Panel>

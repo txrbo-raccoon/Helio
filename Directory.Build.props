@@ -1,0 +1,13 @@
+<Project>
+
+    <!-- NuGet metadata shared by every Helio package -->
+    <PropertyGroup>
+        <Version>0.1.0</Version>
+        <Authors>txrbo_raccoon</Authors>
+        <Copyright>Copyright (c) 2026 txrbo_raccoon</Copyright>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>ui;gui;sdl2;nativeaot;aot;lightweight</PackageTags>
+        <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    </PropertyGroup>
+
+</Project>
