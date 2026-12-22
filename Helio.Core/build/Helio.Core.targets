@@ -1,0 +1,9 @@
+<Project>
+
+    <!-- Every *.helio.xml in the project is a layout for the source generator shipped in this package.
+         Set HelioLayouts to false to list them yourself as AdditionalFiles. -->
+    <ItemGroup Condition="'$(HelioLayouts)' != 'false'">
+        <AdditionalFiles Include="**\*.helio.xml" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder);@(AdditionalFiles)" />
+    </ItemGroup>
+
+</Project>

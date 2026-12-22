@@ -1,0 +1,58 @@
+# Helio
+
+A lightweight desktop UI library for C# on top of SDL2, built for **NativeAOT**.
+
+It offers WinForms-style controls (anchoring, docking, menus, data grid, dialogs) together with XML layouts compiled to C#, compiled data binding, CSS-like styling with light and dark themes, touch input and High-DPI scaling. No reflection is used to build or bind the UI.
+
+## Packages
+
+| Package | Use it for |
+|---|---|
+| `Helio.Core` | Apps. It brings the controls, the SDL2 renderer with native binaries, and the layout source generator. |
+| `Helio.Controls` | Libraries of custom controls. It has no SDL dependency. |
+| `Helio.Rendering` | The SDL2 backend, including SDL2, SDL2_ttf and SDL2_image for win-x64, linux-x64 and osx-arm64. |
+| `Helio.Diagnostics` | DevTools for debug builds: press F12 to inspect the live control tree. |
+
+## Quick start
+
+```sh
+dotnet add package Helio.Core
+```
+
+`MainWindow.helio.xml` (every `*.helio.xml` in the project is compiled automatically):
+
+```xml
+<Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x"
+        x:Class="MyApp.MainWindow" Title="Hello" Size="320,160">
+    <Button x:Name="ok" Text="Click me" Position="100,60" Size="120,32" Click="OnClick" />
+</Window>
+```
+
+`MainWindow.cs`:
+
+```csharp
+using Helio.Controls;
+
+namespace MyApp;
+
+public partial class MainWindow
+{
+    public MainWindow() => InitializeComponent();
+
+    private void OnClick(object? sender, EventArgs e) => MessageBox.Show(this, "Hello from Helio", "Helio");
+}
+```
+
+`Program.cs`:
+
+```csharp
+using Helio.Core;
+
+new HelioApp().Run(new MyApp.MainWindow());
+```
+
+To publish with NativeAOT, set `<PublishAot>true</PublishAot>` in the project file and run `dotnet publish -c Release -r win-x64`.
+
+## License
+
+MIT. The bundled SDL2, SDL2_ttf and SDL2_image binaries are the official libsdl-org releases; their licenses are in the `licenses` folder of `Helio.Rendering`.
