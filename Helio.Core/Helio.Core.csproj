@@ -11,6 +11,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <!-- Window.Icon falls back to it -->
+      <EmbeddedResource Include="default-appicon.png" LogicalName="default-appicon.png" />
+    </ItemGroup>
+
+    <ItemGroup>
       <ProjectReference Include="..\Helio.Controls\Helio.Controls.csproj" />
     </ItemGroup>
 

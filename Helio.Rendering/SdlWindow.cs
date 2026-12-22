@@ -206,6 +206,34 @@ public sealed class SdlWindow : IDisposable
         }
     }
 
+    /// <summary>
+    /// Sets the title bar and taskbar icon from the bytes of an image file in any SDL2_image format; false when they don't decode
+    /// </summary>
+    public bool SetIcon(byte[] image)
+    {
+        // the RWops keeps pointing at the array until IMG_Load_RW frees it, so it stays pinned past the binding's own call
+        var pin = GCHandle.Alloc(image, GCHandleType.Pinned);
+        try
+        {
+            var surface = SDL2.SDL_image.IMG_Load_RW(SDL_RWFromMem(image, image.Length), 1);
+            if (surface == 0)
+                return false;
+
+            SDL_SetWindowIcon(Handle, surface);
+            SDL_FreeSurface(surface);
+            return true;
+        }
+        catch (DllNotFoundException)
+        {
+            // without SDL2_image the window keeps the OS default icon
+            return false;
+        }
+        finally
+        {
+            pin.Free();
+        }
+    }
+
     public void AddAction(RenderAction action)
     {
         _actions.Add(action);

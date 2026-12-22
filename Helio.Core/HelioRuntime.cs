@@ -159,6 +159,29 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         }
     }
 
+    private static readonly Lazy<byte[]> DefaultIcon = new(() =>
+    {
+        using var stream = typeof(HelioRuntime).Assembly.GetManifestResourceStream("default-appicon.png")!;
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    });
+
+    private static byte[]? ReadIcon(string path)
+    {
+        if (path.Length == 0)
+            return null;
+
+        try
+        {
+            return File.ReadAllBytes(Assets.Resolve(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private void OpenWindow(Window window)
     {
         if (_windows.Values.Any(x => x.Window == window))
@@ -172,6 +195,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         native.PixelSize = window.Size * window.Scale;
         native.FullScreen = window.FullScreen;
         native.ActionFailed += Report;
+        string? icon = null;
         native.AddAction(new RenderAction((_, _) =>
         {
             // checked lazily, so apps that never use ThemeMode.System never run the detection
@@ -179,6 +203,13 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                 window.SystemPrefersDark = SystemTheme.PrefersDark();
 
             native.Title = window.Title;
+            if (icon != window.Icon)
+            {
+                icon = window.Icon;
+                if (!(ReadIcon(icon) is { } image && native.SetIcon(image)))
+                    native.SetIcon(DefaultIcon.Value);
+            }
+
             native.DarkTitleBar = window.IsDarkMode;
             native.Display = window.Display;
             native.FullScreen = window.FullScreen;

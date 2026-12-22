@@ -24,6 +24,12 @@ public class Window : Panel
 {
     public string Title { get; set; } = "Helio";
 
+    /// <summary>
+    /// Image file for the title bar and taskbar, absolute or relative to <see cref="Assets.BaseDirectory"/>.
+    /// Empty, missing or unreadable files show Helio's default icon.
+    /// </summary>
+    public string Icon { get; set; } = "";
+
     public ThemeMode ThemeMode { get; set; } = ThemeMode.Light;
 
     /// <summary>

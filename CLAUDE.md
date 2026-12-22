@@ -108,7 +108,7 @@ dotnet pack Helio.sln -c Release -o <dir>
 - Circles and arrows are drawn from rectangles (`Shapes`, `shortcut:` aliased).
 - Font: `SdlRenderContext.FontPath` (static). It defaults to a system font per OS (segoeui.ttf on Windows) and can be overridden before the first window opens. Fonts are cached per size and closed in `SdlWindow.Dispose`, before `TTF_Quit`.
 - Text is cached per (text, pixel font size): the width for `MeasureText` and a white texture tinted with color/alpha mod per draw, so colors share it. Past 1024 entries, `EndFrame` (called by `SdlWindow.RenderFrame`) frees the ones the last frame didn't use.
-- `SdlWindow.Title` and `SdlWindow.DarkTitleBar` (Windows `DwmSetWindowAttribute`, a no-op elsewhere) only call native code when their value changes. The runtime sets both from the `Window` every frame.
+- `SdlWindow.Title` and `SdlWindow.DarkTitleBar` (Windows `DwmSetWindowAttribute`, a no-op elsewhere) only call native code when their value changes. The runtime sets both from the `Window` every frame. `Window.Icon` (image path through `Assets`; empty, unreadable or undecodable falls back to `Helio.Core/default-appicon.png`, an embedded resource) goes through `SdlWindow.SetIcon(bytes)` when it changes.
 
 ### Runtime
 - `Run()` blocks on the calling thread; it must run on the main thread on macOS. `Start()` runs it on a new thread, and `Join()` waits for it.
