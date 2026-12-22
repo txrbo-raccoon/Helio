@@ -23,7 +23,7 @@ This guide covers how to use Helio in an application. For an overview of the pro
 
 ## Project setup
 
-Helio isn't on NuGet yet, so reference the projects directly. An app that uses XML layouts needs the core library, the generator as an analyzer, and its layout files as `AdditionalFiles`:
+Reference `Helio.Core`. It brings the controls, the SDL2 renderer with its native libraries, and the layout source generator, and it compiles every `*.helio.xml` in the project automatically:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -35,18 +35,16 @@ Helio isn't on NuGet yet, so reference the projects directly. An app that uses X
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Helio\Helio.Core\Helio.Core.csproj" />
-        <ProjectReference Include="..\Helio\Helio.Generators\Helio.Generators.csproj"
-                          OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <PackageReference Include="Helio.Core" Version="0.1.0" />
         <!-- optional: F12 inspector in debug builds -->
-        <ProjectReference Include="..\Helio\Helio.Diagnostics\Helio.Diagnostics.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <AdditionalFiles Include="**\*.helio.xml" />
+        <PackageReference Include="Helio.Diagnostics" Version="0.1.0" />
     </ItemGroup>
 </Project>
 ```
+
+The packages aren't on nuget.org yet. Build them with `dotnet pack Helio.sln -c Release -o <folder>` and add that folder as a package source in a `nuget.config`. Set `<HelioLayouts>false</HelioLayouts>` if you'd rather list your layouts as `AdditionalFiles` yourself.
+
+To work against the source instead, use project references: `Helio.Core`, plus `Helio.Generators` with `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`, plus `<AdditionalFiles Include="**\*.helio.xml" />`.
 
 The native SDL2, SDL2_ttf and SDL2_image libraries are copied to the output from `Helio.Rendering/runtimes/<rid>/native/`.
 

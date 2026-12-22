@@ -5,7 +5,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsAotCompatible>true</IsAotCompatible>
-        <Description>Lightweight, NativeAOT-compatible UI library for .NET built on SDL2. Reference this package to get the runtime, controls and rendering.</Description>
+        <Description>Lightweight, NativeAOT-compatible UI library for .NET built on SDL2. Reference this package to get the runtime, controls, rendering and the XML layout generator.</Description>
         <!-- SDL text input arrives in a fixed byte buffer -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
@@ -17,6 +17,14 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Helio.Controls\Helio.Controls.csproj" />
+      <!-- built first so its DLL can go in the package; not referenced by this assembly -->
+      <ProjectReference Include="..\Helio.Generators\Helio.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- apps get the layout generator and the AdditionalFiles for their layouts with this package -->
+      <None Include="..\Helio.Generators\bin\$(Configuration)\netstandard2.0\Helio.Generators.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
+      <None Include="build\Helio.Core.targets" Pack="true" PackagePath="build\;buildTransitive\" />
     </ItemGroup>
 
 </Project>

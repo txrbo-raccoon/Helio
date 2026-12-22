@@ -6,8 +6,21 @@
         <Authors>txrbo_raccoon</Authors>
         <Copyright>Copyright (c) 2026 txrbo_raccoon</Copyright>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
-        <PackageTags>ui;gui;sdl2;nativeaot;aot;lightweight</PackageTags>
+        <PackageTags>ui;gui;desktop;sdl2;nativeaot;aot;lightweight</PackageTags>
         <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+        <PackageProjectUrl>https://github.com/txrbo-raccoon/Helio</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/txrbo-raccoon/Helio.git</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageIcon>helio-icon.png</PackageIcon>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <!-- XML docs give consumers IntelliSense; missing docs on public members aren't errors -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)docs\helio-icon.png" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="$(MSBuildThisFileDirectory)docs\nuget\README.md" Pack="true" PackagePath="\" Visible="false" />
+    </ItemGroup>
 
 </Project>

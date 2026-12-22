@@ -7,7 +7,7 @@ A lightweight desktop UI library for C# on top of SDL2, built for **NativeAOT**.
 
 Helio gives you a WinForms-style control set (anchoring, docking, menus, data grid, dialogs) with a few modern pieces on top: XML layouts compiled to C#, compiled data binding, CSS-like styling with light and dark themes, touch input and High-DPI scaling. No reflection is used to build or bind the UI, so a trimmed, self-contained NativeAOT executable just works. A full sample app publishes to a 3.7 MB exe.
 
-> **Status:** early development (version 0.1.0). The API may still change, and there is no NuGet package yet.
+> **Status:** early development (version 0.1.0). The API may still change, and the packages aren't on nuget.org yet: build them with `dotnet pack`.
 
 ## Why Helio
 
@@ -35,8 +35,8 @@ Helio gives you a WinForms-style control set (anchoring, docking, menus, data gr
 Requirements: .NET 10 SDK. Windows x64 is the main tested platform. Linux x64 has been tested in WSL; macOS arm64 natives ship but have not run on a real Mac.
 
 ```sh
-git clone <repo-url> helio
-cd helio
+git clone https://github.com/txrbo-raccoon/Helio.git
+cd Helio
 dotnet build Helio.sln
 dotnet run --project Tests/SampleHelioApp
 ```
@@ -106,7 +106,7 @@ Done: text input, keyboard, specialized inputs, `DataGrid`, compiled data bindin
 
 Next:
 - Grow the Balloon designer: undo, multi-select, snapping, copy/paste, re-parenting.
-- Packaging: a NuGet package with the generator included, plus Linux and macOS natives tested on real hardware.
+- Packaging: publish to nuget.org, and test the Linux and macOS natives on real hardware.
 - Later: accessibility (UIA/AT-SPI), IME composition, replacing the old `SDL2-CS` binding.
 
 ## License

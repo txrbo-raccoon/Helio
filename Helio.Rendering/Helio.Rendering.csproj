@@ -5,7 +5,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsAotCompatible>true</IsAotCompatible>
-        <Description>SDL2 rendering backend for Helio: native windows, render actions and SDL2_ttf text. Bundles SDL2, SDL2_ttf and SDL2_image for win-x64.</Description>
+        <Description>SDL2 rendering backend for Helio: native windows, render actions and SDL2_ttf text. Bundles SDL2, SDL2_ttf and SDL2_image for win-x64, linux-x64 and osx-arm64.</Description>
     </PropertyGroup>
 
     <ItemGroup>

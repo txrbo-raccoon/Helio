@@ -1,6 +1,6 @@
 # Helio
 
-Lightweight UI library for C# on top of SDL2, NativeAOT-compatible. Target: .NET 10 (SDK 11). Author: txrbo_raccoon. License: MIT.
+Lightweight UI library for C# on top of SDL2, NativeAOT-compatible. Target: .NET 10 (SDK 11). Author: txrbo_raccoon. License: MIT. Repository: https://github.com/txrbo-raccoon/Helio
 
 Long-term goals, in order: anchoring (done) → XML layout format (done) → a visual designer in the style of SceneBuilder / Cambalache / the WinForms designer, **built with Helio itself (dogfooding)**. Publishing as a NuGet package comes after the designer work.
 
@@ -142,7 +142,7 @@ dotnet pack Helio.sln -c Release -o <dir>
 - **Frames** (Delphi `TFrame`): a layout whose root isn't a `Window` (`<Panel x:Class="App.AddressFrame">`) is a reusable control, used as `<t:AddressFrame />`. The code-behind must declare the base (`partial class AddressFrame : Panel`, with a constructor calling `InitializeComponent()`), since the generator can't see other generated partials. `ControlRegistry.RegisterFrames(folder)` registers them for the loader (`ControlType.IsFrame`, `ClrType` = the root's type, members of the root type only, `CanHaveChildren` false); each use loads the file again, a frame that contains itself throws `HELIO004` at the line of its use, and errors inside a frame point at its use. A frame can be rooted on another frame.
 - `LayoutWriter.Write(document)` writes XML back. It writes only the names in `LayoutNode.SetProperties`, never `Size` of `IsAutoSized` types (`Label`, `CheckBox`), and gives `clr-namespace:` prefixes `t`, `t2`, and so on. `LayoutValues.Format` is the inverse of the parsers.
 - A `Window` hosted inside another tree ignores its own `Position` (that is its screen position). The designer relies on this.
-- A consuming project currently needs the generator as an analyzer ProjectReference plus `<AdditionalFiles Include="**\*.helio.xml" />`. See `Tests/SampleHelioApp/SampleHelioApp.csproj`.
+- A project using the `Helio.Core` package gets the generator (`analyzers/dotnet/cs`) and `build/Helio.Core.targets`, which adds every `**\*.helio.xml` as `AdditionalFiles` (`HelioLayouts=false` turns it off). Projects inside this repo use ProjectReferences instead: the generator as an analyzer ProjectReference plus `<AdditionalFiles Include="**\*.helio.xml" />`, see `Tests/SampleHelioApp/SampleHelioApp.csproj`.
 
 ### Designer (`Application/Helio.Balloon`)
 - `DesignCanvas : ScrollPanel` owns the document and every edit to it. It hit-tests as a single control, so designed controls never get input. It handles selection, moving, resize handles (8; the root only has its far edges; auto-sized types have none), placing the palette `Tool` into the container under the click, Delete, and `SetProperty`. Resizing a container marks children that anchoring moved or stretched as set, because the generator sets properties before `Add`.
@@ -186,7 +186,7 @@ dotnet pack Helio.sln -c Release -o <dir>
 - `RadioButton`, `Slider`, `ProgressBar`, `NumericUpDown`, `GroupBox`, `TabControl`/`TabPage`, `ImageView` (SDL2_image), all in the registry, theme and designer palette. Verified under NativeAOT.
 - CSS-lite styling, light/dark themes with `ThemeMode.System` (Windows, macOS, GNOME), dark title bar on Windows. Verified under NativeAOT.
 - Designer first version: palette, hierarchy, canvas (select, move, resize, place, delete), property grid, save to the file given on the command line. `LayoutWriter` round-trips.
-- NuGet layout: natives in `runtimes/`, licenses, metadata. Verified that a consumer gets the DLLs for both a normal build and AOT.
+- NuGet packages (`dotnet pack Helio.sln -c Release -o <dir>`): `Helio.Rendering` (natives in `runtimes/`, licenses), `Helio.Controls`, `Helio.Core` (with the generator and the layout targets) and `Helio.Diagnostics`; shared icon (`docs/helio-icon.png`), package README (`docs/nuget/README.md`) and XML docs from `Directory.Build.props`. Verified with a consumer from a local feed that only references `Helio.Core`: layout compiled, window ran, NativeAOT publish 2.5 MB with no IL warnings.
 - xunit test project with 283 tests, all passing.
 - Roadmap phase 1 (text input): `TextBox` selection, clipboard, word/grapheme navigation, multiline. Verified with real SDL (injected key events + system clipboard) and NativeAOT.
 - Roadmap phase 2 (keyboard): Tab order, `PreviewKeyDown`, menu shortcuts, access keys and keyboard navigation, default/cancel buttons, radio arrows. The designer and sample menus use them (Ctrl+N/O/S, Ctrl+Shift+S, F5 preview, F1). Verified with real SDL (injected keys, underline pixels) and NativeAOT.
@@ -254,8 +254,7 @@ Left from this round: templates remake every control on any change, template bin
 - Startup takes about 1.3 s (SDL init + renderer creation); this has not been investigated.
 - The generator depends on the whole compilation, so every edit regenerates all layouts (`shortcut:` in `LayoutGenerator`).
 
-### Packaging (after the designer)
-- Pack `Helio.Generators` inside `Helio.Core` (`analyzers/dotnet/cs`) and add a `build/*.props` that includes `**\*.helio.xml` as `AdditionalFiles` automatically.
+### Packaging
+- Not published to nuget.org yet; version 0.1.0.
 - Linux-x64 and osx-arm64 natives. Both folders now contain the official libsdl-org release binaries under the names `SdlLibraries` resolves: linux-x64 built from the release tags (RUNPATH `$ORIGIN`, vendored FreeType/HarfBuzz), verified in WSL/Ubuntu (build, 236 tests, SampleHelioApp native load); osx-arm64 arm64 slices extracted from the release `.dmg`s with `@rpath`/`@loader_path` install names and ad-hoc signing, not yet run on a real Mac.
-- Package README, icon and repository URL (there is no public repo yet).
 - The `SDL2-CS.dll` dependency is old (net20, causes `NU1701`). Consider replacing it with up-to-date bindings using `LibraryImport`.

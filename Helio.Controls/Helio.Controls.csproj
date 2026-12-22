@@ -5,7 +5,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsAotCompatible>true</IsAotCompatible>
-        <Description>Controls for Helio, the lightweight AOT-compatible UI library: Window, Panel, Label, Button, CheckBox and TextBox.</Description>
+        <Description>Controls for Helio, the lightweight AOT-compatible UI library: windows, layout, input, styling, data binding and the runtime layout loader. No SDL dependency.</Description>
     </PropertyGroup>
 
     <ItemGroup>
