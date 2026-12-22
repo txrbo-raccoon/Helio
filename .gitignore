@@ -30,3 +30,6 @@ Thumbs.db
 desktop.ini
 
 # Native libraries under Helio.Rendering/runtimes/ are part of the repo: never ignore *.dll, *.so* or *.dylib globally
+
+# SDL sources and builds from `make sdl`
+/build/

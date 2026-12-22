@@ -38,6 +38,8 @@ dotnet run --project Samples/HelioPos
 dotnet pack Helio.sln -c Release -o <dir>
 ```
 
+The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `pos`, `bench`, `publish`, `nuget` (packs into `artifacts/nuget`) and `sdl`, which clones the pinned SDL2/SDL2_ttf/SDL2_image release tags into `build/sdl`, builds them with CMake for the host (FreeType vendored, no HarfBuzz, no AVIF/JXL/TIFF/WebP; `$ORIGIN`/`@loader_path` rpath) and copies them into `Helio.Rendering/runtimes/<host rid>/native` (`NATIVE_DIR=` to send them elsewhere). Verified on Linux (WSL, CMake 4: same `NEEDED`/`SONAME`/`RUNPATH` as the shipped files, libraries load); the Windows (needs make, CMake and Visual Studio C++) and macOS paths are untested.
+
 - NativeAOT publish (`-r win-x64 -p:PublishAot=true`) needs `vswhere.exe` on PATH: add `C:\Program Files (x86)\Microsoft Visual Studio\Installer`.
 - A project that references `Helio.Generators` (the sample, any app with layouts) must set `<PublishAot>true</PublishAot>` in its csproj and publish with `-r win-x64` only: `-p:PublishAot=true` on the command line reaches the netstandard2.0 generator during restore and fails with `NETSDK1207`.
 - `NU1701` warnings come from the `SDL2-CS.dll` package (a net20 binary) and are expected.
