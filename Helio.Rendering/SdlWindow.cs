@@ -118,11 +118,6 @@ public sealed class SdlWindow : IDisposable
     }
 
     /// <summary>
-    /// The screen decides the size, not the app: fullscreen, and always on Android
-    /// </summary>
-    public bool HasFixedSize => _fullScreen || OperatingSystem.IsAndroid();
-
-    /// <summary>
     /// No title bar or borders. Ignored while <see cref="FullScreen"/> (SDL would drop it): set it again after leaving.
     /// </summary>
     public bool Borderless
@@ -149,6 +144,15 @@ public sealed class SdlWindow : IDisposable
             return new Vector2(w, h);
         }
         set => SDL_SetWindowSize(Handle, (int)MathF.Round(value.X), (int)MathF.Round(value.Y));
+    }
+
+    /// <summary>
+    /// Where the context's origin is, in pixels from the window's corner
+    /// </summary>
+    public Vector2 Origin
+    {
+        get => _context.Origin;
+        set => _context.Origin = value;
     }
 
     /// <summary>

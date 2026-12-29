@@ -11,6 +11,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <InternalsVisibleTo Include="Helio.Tests" />
       <!-- Window.Icon falls back to it -->
       <EmbeddedResource Include="default-appicon.png" LogicalName="default-appicon.png" />
     </ItemGroup>

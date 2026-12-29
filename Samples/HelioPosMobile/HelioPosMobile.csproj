@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- HelioPos on Android: its windows, unchanged, in an activity -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+        <ApplicationId>dev.helio.pos</ApplicationId>
+        <ApplicationTitle>Helio TPV</ApplicationTitle>
+        <RootNamespace>HelioPos</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Android\Helio.Android.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="..\HelioPos\*.cs" Exclude="..\HelioPos\Program.cs" LinkBase="HelioPos" />
+      <AdditionalFiles Include="..\HelioPos\*.helio.xml" />
+      <AndroidAsset Include="..\HelioPos\Pos.css" Link="Assets\helio\Pos.css" />
+      <AndroidAsset Include="..\..\Tests\SampleHelioApp\logo.png" Link="Assets\helio\logo.png" />
+      <!-- its Button and ListView would clash with Helio's controls -->
+      <Using Remove="Android.Widget" />
+    </ItemGroup>
+
+</Project>

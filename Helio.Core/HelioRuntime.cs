@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Drawing;
 using System.Numerics;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
@@ -21,7 +22,25 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     private const int IdleMs = 500;
 
     private readonly ConcurrentQueue<Action> _queue = new();
-    private readonly Dictionary<uint, (Window Window, SdlWindow Native)> _windows = [];
+    private sealed class OpenWindowEntry(Window window, SdlWindow native)
+    {
+        public Window Window { get; } = window;
+        public SdlWindow Native { get; } = native;
+        public RenderAction Draw { get; set; }
+        // the size the app gave it, which a dialog keeps when it fits
+        public Vector2 DeclaredSize { get; } = window.Size;
+        // pixels from the native window's corner
+        public Vector2 Offset { get; set; }
+    }
+
+    // in opening order: with SingleNativeWindow, the last one is on top and gets the input
+    private readonly List<OpenWindowEntry> _windows = [];
+
+    /// <summary>
+    /// SDL2 has one native window on Android, so every window is drawn in the first one's: normal windows fill it
+    /// and cover the ones below, modal ones keep their size, centered over a dimmed background
+    /// </summary>
+    internal bool SingleNativeWindow { get; set; } = OperatingSystem.IsAndroid();
     // windows whose SystemPrefersDark is current; cleared when a window gains focus, since the user may have switched themes meanwhile
     private readonly HashSet<Window> _themeChecked = [];
     private Thread? _thread;
@@ -115,7 +134,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             while (!_stopping)
             {
                 // waiting instead of polling keeps an idle app off the CPU; frames are drawn only after something happened
-                bool busy = _windows.Values.Any(x => x.Window.IsAnimating || x.Window.IsInvalidated);
+                bool busy = _windows.Any(x => x.Window.IsAnimating || x.Window.IsInvalidated);
                 bool changed = false;
                 if (SDL_WaitEventTimeout(out var evt, busy ? FrameMs : IdleMs) == 1)
                 {
@@ -136,24 +155,25 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
                 float elapsed = (float)clock.Elapsed.TotalSeconds;
                 clock.Restart();
-                foreach (var (window, _) in _windows.Values.ToArray())
-                    Guard(() => window.Update(elapsed));
+                foreach (var entry in _windows.ToArray())
+                    Guard(() => entry.Window.Update(elapsed));
 
                 // shortcut: any event redraws every window, not only the one it was for; track per window if many windows get slow
-                foreach (var (window, native) in _windows.Values)
+                foreach (var group in _windows.GroupBy(x => x.Native).ToArray())
                 {
-                    if (!changed && !window.IsAnimating && !window.IsInvalidated)
+                    if (!changed && !group.Any(x => x.Window.IsAnimating || x.Window.IsInvalidated))
                         continue;
 
-                    window.IsInvalidated = false;
-                    native.RenderFrame();
+                    foreach (var entry in group)
+                        entry.Window.IsInvalidated = false;
+                    group.Key.RenderFrame();
                 }
             }
         }
         finally
         {
-            foreach (var (window, _) in _windows.Values.ToArray())
-                CloseWindow(window);
+            foreach (var entry in _windows.ToArray())
+                CloseWindow(entry.Window);
 
             foreach (var cursor in _cursors.Values)
                 SDL_FreeCursor(cursor);
@@ -192,8 +212,17 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
     private void OpenWindow(Window window)
     {
-        if (_windows.Values.Any(x => x.Window == window))
+        if (_windows.Exists(x => x.Window == window))
             return;
+
+        if (SingleNativeWindow && _windows.Count > 0)
+        {
+            var below = _windows[^1];
+            // one screen, one scale, unless the window sets its own
+            window.SystemScale = below.Window.Scale;
+            Show(new OpenWindowEntry(window, below.Native));
+            return;
+        }
 
         // zero position means "let SDL center it on the window's display"
         var native = new SdlWindow(window.Title, window.Size * SdlWindow.DisplayScale(window.Display),
@@ -202,18 +231,45 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             window.Display);
         window.SystemScale = SdlWindow.DisplayScale(native.CurrentDisplay);
         native.Scale = window.Scale;
-        if (native.HasFixedSize)
-            window.Size = native.PixelSize / window.Scale;
-        else
+        if (!SingleNativeWindow)
             native.PixelSize = window.Size * window.Scale;
         native.FullScreen = window.FullScreen;
         native.ActionFailed += Report;
+
+        if (window.Owner is { } owner && _windows.Find(x => x.Window == owner) is { } ownerEntry)
+            native.SetOwner(ownerEntry.Native);
+
+        Show(new OpenWindowEntry(window, native));
+    }
+
+    private void Show(OpenWindowEntry entry)
+    {
+        var (window, native) = (entry.Window, entry.Native);
         string? icon = null;
-        native.AddAction(new RenderAction((_, _) =>
+        entry.Draw = new RenderAction((_, _) =>
         {
+            // under a window that fills the native one
+            if (_windows.IndexOf(entry) < _windows.FindLastIndex(x => x.Native == native && !x.Window.IsModal))
+                return;
+
             // checked lazily, so apps that never use ThemeMode.System never run the detection
             if (window.ThemeMode == ThemeMode.System && _themeChecked.Add(window))
                 window.SystemPrefersDark = SystemTheme.PrefersDark();
+
+            if (SingleNativeWindow)
+            {
+                native.Scale = window.Scale;
+                Arrange(entry);
+                native.Origin = Vector2.Zero;
+                if (_windows[0] != entry)
+                {
+                    if (window.IsModal)
+                        native.Context.FillRect(Vector2.Zero, native.PixelSize / window.Scale, Color.FromArgb(110, 0, 0, 0));
+                    native.Origin = entry.Offset;
+                    window.Draw(native.Context);
+                    return;
+                }
+            }
 
             native.Title = window.Title;
             if (icon != window.Icon)
@@ -230,20 +286,20 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             if (native.Scale != window.Scale)
             {
                 native.Scale = window.Scale;
-                // a window that fills the screen keeps its pixels and gets fewer units instead
-                if (native.HasFixedSize)
+                // a fullscreen window keeps its pixels and gets fewer units instead
+                if (native.FullScreen)
                     window.Size = native.PixelSize / window.Scale;
                 else
                     native.PixelSize = window.Size * window.Scale;
             }
 
             window.Draw(native.Context);
-        }));
+        }, _nextLayer++);
+        native.AddAction(entry.Draw);
 
-        if (window.Owner is { } owner && _windows.Values.FirstOrDefault(x => x.Window == owner).Native is { } ownerNative)
-            native.SetOwner(ownerNative);
-
-        _windows[native.Id] = (window, native);
+        _windows.Add(entry);
+        if (SingleNativeWindow)
+            Arrange(entry);
         window.Host = this;
         window.Clipboard = this;
         window.TextMeasurer = native.Context;
@@ -251,18 +307,45 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         window.OnCreate();
     }
 
+    // draws windows sharing a native one in opening order
+    private ushort _nextLayer = 1;
+
+    // SingleNativeWindow: the first window and normal ones fill the screen, dialogs are centered and shrink only to fit
+    private void Arrange(OpenWindowEntry entry)
+    {
+        var window = entry.Window;
+        var screen = entry.Native.PixelSize / window.Scale;
+        window.Size = window.IsModal && _windows[0] != entry ? Vector2.Min(entry.DeclaredSize, screen) : screen;
+        var offset = (screen - window.Size) / 2 * window.Scale;
+        entry.Offset = new Vector2(MathF.Round(offset.X), MathF.Round(offset.Y));
+    }
+
+    /// <summary>
+    /// Android's Back: closes the top popup, else asks the top window to close (its <see cref="Window.Closing"/> can refuse)
+    /// </summary>
+    public void GoBack() => Invoke(() =>
+    {
+        if (_windows.LastOrDefault()?.Window is not { } window)
+            return;
+
+        if (window.HasPopups)
+            window.HandleKeyDown(Key.Escape);
+        else
+            RequestClose(window);
+    });
+
     private void RequestClose(Window window)
     {
-        if (_windows.Values.Any(x => x.Window == window) && ConfirmTree(window))
+        if (_windows.Any(x => x.Window == window) && ConfirmTree(window))
             CloseWindow(window);
     }
 
     // the window and every window it owns, deepest first, must agree; one refusal keeps them all open
     private bool ConfirmTree(Window window)
     {
-        foreach (var (owned, _) in _windows.Values.Where(x => x.Window.Owner == window).ToArray())
+        foreach (var owned in _windows.Where(x => x.Window.Owner == window).ToArray())
         {
-            if (!ConfirmTree(owned))
+            if (!ConfirmTree(owned.Window))
                 return false;
         }
 
@@ -271,15 +354,14 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
     private void CloseWindow(Window window)
     {
-        var entry = _windows.FirstOrDefault(x => x.Value.Window == window);
-        if (entry.Value.Native is not { } native)
+        if (_windows.Find(x => x.Window == window) is not { } entry)
             return;
 
         // owned windows go first; RequestClose already asked them
-        foreach (var (owned, _) in _windows.Values.Where(x => x.Window.Owner == window).ToArray())
-            CloseWindow(owned);
+        foreach (var owned in _windows.Where(x => x.Window.Owner == window).ToArray())
+            CloseWindow(owned.Window);
 
-        _windows.Remove(entry.Key);
+        _windows.Remove(entry);
         _themeChecked.Remove(window);
         window.OnDestroy();
         // the context's fonts close with the native window
@@ -287,7 +369,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         window.Host = null;
         // SDL may be gone by the time the app copies from a closed window
         window.Clipboard = new MemoryClipboard();
-        native.Dispose();
+        entry.Native.RemoveAction(entry.Draw.Id);
+        if (!_windows.Exists(x => x.Native == entry.Native))
+            entry.Native.Dispose();
         window.RaiseClosed();
 
         if (_windows.Count == 0)
@@ -298,7 +382,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     {
         // a window with an open modal dialog gets no input; pressing it brings the dialog forward
         if (InputWindow(evt) is { } id && Find(id) is { } target
-            && _windows.Values.FirstOrDefault(x => x.Window.Owner == target && x.Window.IsModal).Native is { } dialog)
+            && _windows.Find(x => x.Window.Owner == target && x.Window.IsModal)?.Native is { } dialog)
         {
             if (evt.type is SDL_EventType.SDL_MOUSEBUTTONDOWN or SDL_EventType.SDL_FINGERDOWN)
                 dialog.Raise();
@@ -309,8 +393,8 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         {
             // the OS is quitting: every window is asked, and the loop ends once they are all closed
             case SDL_EventType.SDL_QUIT:
-                foreach (var (window, _) in _windows.Values.ToArray())
-                    RequestClose(window);
+                foreach (var entry in _windows.ToArray())
+                    RequestClose(entry.Window);
                 break;
 
             case SDL_EventType.SDL_WINDOWEVENT when Find(evt.window.windowID) is { } window:
@@ -318,6 +402,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                 {
                     case SDL_WindowEventID.SDL_WINDOWEVENT_CLOSE:
                         RequestClose(window);
+                        break;
+                    case SDL_WindowEventID.SDL_WINDOWEVENT_SIZE_CHANGED when SingleNativeWindow:
+                        _windows.ForEach(Arrange);
                         break;
                     case SDL_WindowEventID.SDL_WINDOWEVENT_SIZE_CHANGED:
                         window.Size = new Vector2(evt.window.data1, evt.window.data2) / window.Scale;
@@ -336,17 +423,17 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
             // touch-synthesized mouse events are skipped: fingers come as finger events
             case SDL_EventType.SDL_MOUSEMOTION when evt.motion.which != SDL_TOUCH_MOUSEID && Find(evt.motion.windowID) is { } window:
-                window.HandleMouseMove(new Vector2(evt.motion.x, evt.motion.y) / window.Scale);
+                window.HandleMouseMove(ToUnits(window, evt.motion.x, evt.motion.y));
                 break;
 
             case SDL_EventType.SDL_MOUSEBUTTONDOWN when evt.button.which != SDL_TOUCH_MOUSEID && Find(evt.button.windowID) is { } window
                                                          && ToMouseButton(evt.button.button) is { } button:
-                window.HandleMouseDown(new Vector2(evt.button.x, evt.button.y) / window.Scale, button, ToModifiers(SDL_GetModState()));
+                window.HandleMouseDown(ToUnits(window, evt.button.x, evt.button.y), button, ToModifiers(SDL_GetModState()));
                 break;
 
             case SDL_EventType.SDL_MOUSEBUTTONUP when evt.button.which != SDL_TOUCH_MOUSEID && Find(evt.button.windowID) is { } window
                                                        && ToMouseButton(evt.button.button) is { } button:
-                window.HandleMouseUp(new Vector2(evt.button.x, evt.button.y) / window.Scale, button);
+                window.HandleMouseUp(ToUnits(window, evt.button.x, evt.button.y), button);
                 break;
 
             case SDL_EventType.SDL_FINGERDOWN or SDL_EventType.SDL_FINGERMOTION or SDL_EventType.SDL_FINGERUP:
@@ -370,7 +457,14 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         }
     }
 
-    private Window? Find(uint windowId) => _windows.TryGetValue(windowId, out var entry) ? entry.Window : null;
+    // the top one when several share the native window
+    private OpenWindowEntry? FindEntry(uint windowId) => _windows.FindLast(x => x.Native.Id == windowId);
+
+    private Window? Find(uint windowId) => FindEntry(windowId)?.Window;
+
+    // from pixels in the native window
+    private Vector2 ToUnits(Window window, float x, float y) =>
+        (new Vector2(x, y) - _windows.Find(e => e.Window == window)!.Offset) / window.Scale;
 
     private static uint? InputWindow(SDL_Event evt) => evt.type switch
     {
@@ -421,7 +515,8 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     // Android: the system keyboard follows the focused text control, unless TouchMode shows Helio's own
     private void UpdateSystemKeyboard()
     {
-        var focused = _windows.Values.Select(x => x.Window).FirstOrDefault() is { TouchMode: false, Focused: { TakesTextInput: true } control } ? control : null;
+        var top = _windows.LastOrDefault();
+        var focused = top?.Window is { TouchMode: false, Focused: { TakesTextInput: true } control } ? control : null;
         if (focused == _typing)
             return;
 
@@ -433,8 +528,8 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         }
 
         // Android pans the window so this area stays above the keyboard
-        float scale = focused.Root is Window window ? window.Scale : 1;
-        var position = focused.AbsolutePosition * scale;
+        float scale = top!.Window.Scale;
+        var position = focused.AbsolutePosition * scale + top.Offset;
         var size = focused.Size * scale;
         var area = new SDL_Rect { x = (int)position.X, y = (int)position.Y, w = (int)size.X, h = (int)size.Y };
         SDL_SetTextInputRect(ref area);
@@ -445,7 +540,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     private void HandleFinger(SDL_Event evt)
     {
         var finger = evt.tfinger;
-        if (!_windows.TryGetValue(FingerWindow(evt), out var entry))
+        if (FindEntry(FingerWindow(evt)) is not { } entry)
             return;
 
         if (evt.type == SDL_EventType.SDL_FINGERDOWN)
@@ -459,9 +554,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             return;
         }
 
-        var (window, native) = entry;
-        // finger coordinates are 0..1 across the window
-        var point = new Vector2(finger.x, finger.y) * native.PixelSize / window.Scale;
+        var (window, native) = (entry.Window, entry.Native);
+        // finger coordinates are 0..1 across the native window
+        var point = ToUnits(window, finger.x * native.PixelSize.X, finger.y * native.PixelSize.Y);
 
         switch (evt.type)
         {

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Android.OS;
+using Android.Window;
 using Org.Libsdl.App;
 
 namespace Helio.Core;
@@ -9,16 +10,16 @@ namespace Helio.Core;
 /// Android entry point: derive from it, mark the class with [Activity(MainLauncher = true)] and return the app's window.
 /// Files in the project's Assets/helio folder are found by <see cref="Helio.Controls.Assets"/> (images, stylesheets, texts).
 /// </summary>
-// shortcut: one window per app, SDL2's limit on Android; Window.ShowWindow and ShowModal fail until extra windows are drawn inside the main one
 public abstract class HelioActivity : SDLActivity
 {
     // Android's own assets (webkit, images) sit in the root folder, so Helio's have theirs
     private const string AssetFolder = "helio";
 
     private static HelioActivity? _current;
+    private static HelioRuntime? _runtime;
 
     /// <summary>
-    /// Makes the app's only window. Runs on the Helio thread; the window fills the screen whatever its Size.
+    /// Makes the app's main window. Runs on the Helio thread; the window fills the screen whatever its Size.
     /// </summary>
     protected abstract Helio.Controls.Window CreateWindow();
 
@@ -28,13 +29,27 @@ public abstract class HelioActivity : SDLActivity
         _current = this;
         HelioSetMain(&Main);
         base.OnCreate(savedInstanceState);
+        // apps targeting Android 16+ get Back only here; older ones, in OnBackPressed
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(IOnBackInvokedDispatcher.PriorityDefault, new BackCallback());
+    }
+
+    [System.Runtime.Versioning.ObsoletedOSPlatform("android33.0")]
+    public override void OnBackPressed() => _runtime?.GoBack();
+
+    [System.Runtime.Versioning.SupportedOSPlatform("android33.0")]
+    private sealed class BackCallback : Java.Lang.Object, IOnBackInvokedCallback
+    {
+        public void OnBackInvoked() => _runtime?.GoBack();
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Main()
     {
         Helio.Controls.Assets.BaseDirectory = _current!.ExtractAssets();
-        new HelioApp().Run(_current.CreateWindow());
+        _runtime = new HelioRuntime();
+        _runtime.Open(_current.CreateWindow());
+        _runtime.Run();
     }
 
     // files in an APK have no path, so the app's Assets/helio folder is copied to storage, again after each install or update.

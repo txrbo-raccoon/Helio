@@ -84,6 +84,12 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     /// </summary>
     public float Scale { get; set; } = 1;
 
+    /// <summary>
+    /// Pixels added to everything drawn, to place a window inside another's native one
+    /// </summary>
+    // not SDL's viewport: SDL rewrites finger coordinates with it, on Android from another thread and so even mid-frame
+    public Vector2 Origin { get; set; }
+
     public SdlRenderContext(nint renderer)
     {
         _renderer = renderer;
@@ -123,8 +129,8 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     public void DrawLine(Vector2 from, Vector2 to, Color color)
     {
         SetColor(color);
-        var a = from * Scale;
-        var b = to * Scale;
+        var a = from * Scale + Origin;
+        var b = to * Scale + Origin;
         int thickness = Math.Max(1, (int)Scale);
         var normal = b == a ? Vector2.Zero : Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X));
         for (int i = 0; i < thickness; i++)
@@ -162,7 +168,7 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
 
         var rect = new SDL_Rect
         {
-            x = (int)MathF.Round(position.X * Scale), y = (int)MathF.Round(position.Y * Scale), w = entry.TextureWidth, h = entry.TextureHeight
+            x = (int)MathF.Round(position.X * Scale + Origin.X), y = (int)MathF.Round(position.Y * Scale + Origin.Y), w = entry.TextureWidth, h = entry.TextureHeight
         };
         SDL_RenderCopy(_renderer, entry.Texture, 0, ref rect);
     }
@@ -311,13 +317,13 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     // edges are rounded separately, so neighbouring rects meet without gaps at fractional scales
     private SDL_Rect ToRect(Vector2 position, Vector2 size)
     {
-        int x = (int)MathF.Round(position.X * Scale), y = (int)MathF.Round(position.Y * Scale);
+        int x = (int)MathF.Round(position.X * Scale + Origin.X), y = (int)MathF.Round(position.Y * Scale + Origin.Y);
         return new SDL_Rect
         {
             x = x,
             y = y,
-            w = Math.Max((int)MathF.Round((position.X + size.X) * Scale) - x, 0),
-            h = Math.Max((int)MathF.Round((position.Y + size.Y) * Scale) - y, 0)
+            w = Math.Max((int)MathF.Round((position.X + size.X) * Scale + Origin.X) - x, 0),
+            h = Math.Max((int)MathF.Round((position.Y + size.Y) * Scale + Origin.Y) - y, 0)
         };
     }
 }

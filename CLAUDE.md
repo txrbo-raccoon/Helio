@@ -25,6 +25,7 @@ Long-term goals, in order: anchoring (done) → XML layout format (done) → a v
 | `Samples/HelioPos` | Validation app (roadmap phase 9): a touch POS sales screen (`SalesWindow`: family and product buttons from `x:ItemTemplate`s, ticket `DataGrid` bound to `Ticket.Lines`, right-aligned `StringFormat` totals, ±/delete/pay), a modal `PaymentWindow` with an in-layout number keypad, and an ERP `ProductEditorWindow` owned by the POS (grid with `FilterText` search and two-way `SelectedItem`, a `ColumnWidths` detail card bound to the selection, validation, Delete/Ctrl+S, JSON through a `JsonSerializerContext`, unsaved-changes prompt also when the POS closes). Its code-behind holds no formatting, selection copying or button building. Layouts open in Balloon; `Pos.css` themes them. Tests cover its view models and layouts. |
 | `Helio.Android` | Android host, `net11.0-android`, not in `Helio.sln` (needs the .NET android workload and the Android SDK). `HelioActivity : SDLActivity`: an app derives from it and returns its window from `CreateWindow()`. SDL's Java sources are unmodified (`java/`, same release as the natives); `main.c` (`libmain.so`) passes SDL's thread to C#. |
 | `Samples/HelioMobile` | Android sample: text box, button, list, switch between the system keyboard and Helio's. |
+| `Samples/HelioPosMobile` | HelioPos on Android: compiles the sources and layouts of `Samples/HelioPos` as they are and adds a landscape activity. |
 | `Tests/PosBenchmark` | Frame-time benchmark: a POS sales screen (60 product buttons with images, 40-line ticket `DataGrid`, total, pay button) drawn 300 times in a tight loop (layout + draw + present). `SDL_RENDER_DRIVER=software` simulates a machine without a GPU. |
 
 Shared NuGet metadata lives in `Directory.Build.props` (version 0.1.0).
@@ -125,12 +126,16 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - `SdlLibraries.Register()` must run before the first SDL call (the `HelioRuntime` constructor does it, since `Open`/`Invoke` call `SDL_PushEvent` before `Run()`; Windows loads `SDL2.dll` without it, so a missing call only fails on Linux/macOS). It maps `SDL2.dll`/`SDL2_ttf.dll`/`SDL2_image.dll` to `libSDL2-2.0.so.0` / `libSDL2-2.0.0.dylib` (and the ttf/image equivalents).
 
 ### Android
-- Verified on an API 36 x86_64 emulator (Debug): touch, fling, both keyboards, background and resume, rotation, Back and relaunch. On an arm64 phone (Release, API 36, about 1.1 s to start): touch, fling, system keyboard, resume and APK files.
+- Verified on an API 36 x86_64 emulator (Debug): touch, fling, both keyboards, background and resume, rotation, Back and relaunch. On an arm64 phone (Release, API 36, about 1.1 s to start): touch, fling, system keyboard, resume and APK files, and HelioPos: a sale, the payment dialog, the product editor and Back with unsaved changes.
 - Files in the app project's `Assets/helio/` are found through `Assets` by their path inside that folder (`Source="img/logo.png"`). `HelioActivity` copies them to `FilesDir/helio` on the first start after an install or update, replacing the whole folder, so apps must keep their own data elsewhere.
-- `SdlWindow.HasFixedSize`: the screen sets `Window.Size`. `Scale` defaults to the display density (DPI / 160).
+- `Scale` defaults to the display density (DPI / 160).
+- **Several windows** (`HelioRuntime.SingleNativeWindow`, on for Android, internal; tests use it on SDL's dummy driver): SDL2 allows one native window there, so every `Window` is drawn in the first one's, in opening order. Normal windows fill the screen and cover those below; `ShowModal` ones keep their size (shrunk to fit), centered over a dimmed background. The last one opened gets all input. The first sets the title, icon and fullscreen; the others take their opener's `Scale` unless they set their own.
+- The dialog's offset is `SdlRenderContext.Origin`, not SDL's viewport: SDL rewrites finger coordinates by the viewport, from Java's thread.
+- Back (`HelioRuntime.GoBack`, called by `HelioActivity`): the system closes its keyboard first, then the top popup closes, then the top window through `Closing`; closing the last one ends the app.
+- Orientation: SDL overrides the activity's, so set it with `[assembly: MetaData("SDL_ENV.SDL_IOS_ORIENTATIONS", Value = "LandscapeLeft LandscapeRight")]`.
 - The system keyboard follows the focused `TakesTextInput` control (`HelioRuntime.UpdateSystemKeyboard`); with `TouchMode`, Helio's own shows instead.
 - The `monodroid-assembly` "Could not load library 'SDL2.dll'" log lines are harmless: the runtime tries that name before `SdlLibraries`' resolver.
-- Left: a second window fails (SDL2 allows one), `SDL_RENDER_DEVICE_RESET` (lost GL context) isn't handled, Back closes the app without `Window.Closing` being able to refuse, `ThemeMode.System` reads as light, no safe-area insets, NativeAOT untested, no NuGet package.
+- Left: `SDL_RENDER_DEVICE_RESET` (lost GL context) isn't handled, `ThemeMode.System` reads as light, no safe-area insets, NativeAOT untested, no NuGet package.
 
 ### Layout XML (`*.helio.xml`)
 ```xml
