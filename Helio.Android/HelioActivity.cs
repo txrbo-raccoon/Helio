@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Android.Content.Res;
 using Android.OS;
+using Android.Views;
 using Android.Window;
 using Org.Libsdl.App;
 
@@ -28,10 +30,54 @@ public abstract class HelioActivity : SDLActivity
         // before SDL starts its thread, which calls Main
         _current = this;
         HelioSetMain(&Main);
+        SystemTheme.Detector = () => (Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
         base.OnCreate(savedInstanceState);
+        // SDL's view, which only gets what the system didn't already keep it out of
+        MLayout?.SetOnApplyWindowInsetsListener(new InsetsListener());
         // apps targeting Android 16+ get Back only here; older ones, in OnBackPressed
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(IOnBackInvokedDispatcher.PriorityDefault, new BackCallback());
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        _runtime?.RefreshSystemTheme();
+    }
+
+    // dark icons over a light window and the other way round
+    // shortcut: Android 11+; older versions keep the activity theme's icons, use SystemUiFlags.LightStatusBar if they matter
+    private void SetDarkBars(bool dark) => RunOnUiThread(() =>
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            const int light = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
+            Window?.InsetsController?.SetSystemBarsAppearance(dark ? 0 : light, light);
+        }
+    });
+
+    private sealed class InsetsListener : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+    {
+        private static (int Left, int Top, int Right, int Bottom) _last;
+
+        // they can arrive before the runtime exists
+        public static void Apply() => _runtime?.SetSafeInsets(_last.Left, _last.Top, _last.Right, _last.Bottom);
+
+        public WindowInsets OnApplyWindowInsets(View v, WindowInsets insets)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var safe = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                _last = (safe.Left, safe.Top, safe.Right, safe.Bottom);
+            }
+            else
+            {
+                _last = (insets.SystemWindowInsetLeft, insets.SystemWindowInsetTop, insets.SystemWindowInsetRight, insets.SystemWindowInsetBottom);
+            }
+
+            Apply();
+            return insets;
+        }
     }
 
     [System.Runtime.Versioning.ObsoletedOSPlatform("android33.0")]
@@ -48,6 +94,8 @@ public abstract class HelioActivity : SDLActivity
     {
         Helio.Controls.Assets.BaseDirectory = _current!.ExtractAssets();
         _runtime = new HelioRuntime();
+        _runtime.DarkBarsChanged += _current.SetDarkBars;
+        InsetsListener.Apply();
         _runtime.Open(_current.CreateWindow());
         _runtime.Run();
     }

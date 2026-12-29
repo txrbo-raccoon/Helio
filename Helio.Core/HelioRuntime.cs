@@ -262,12 +262,23 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             {
                 native.Scale = window.Scale;
                 Arrange(entry);
-                native.Origin = Vector2.Zero;
-                if (_windows[0] != entry)
+                if (_windows[^1] == entry && _darkBars != window.IsDarkMode)
                 {
-                    if (window.IsModal)
-                        native.Context.FillRect(Vector2.Zero, native.PixelSize / window.Scale, Color.FromArgb(110, 0, 0, 0));
-                    native.Origin = entry.Offset;
+                    _darkBars = window.IsDarkMode;
+                    // restyled now, since the background is painted before the window's own layout
+                    window.PerformLayout();
+                    DarkBarsChanged?.Invoke(window.IsDarkMode);
+                }
+
+                native.Origin = Vector2.Zero;
+                bool first = _windows[0] == entry;
+                // around the safe area, a dialog dims what is below and other windows extend their background
+                native.Context.FillRect(Vector2.Zero, native.PixelSize / window.Scale,
+                    window.IsModal && !first ? Color.FromArgb(110, 0, 0, 0) : window.BackgroundColor);
+                native.Origin = entry.Offset;
+
+                if (!first)
+                {
                     window.Draw(native.Context);
                     return;
                 }
@@ -312,13 +323,38 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     // draws windows sharing a native one in opening order
     private ushort _nextLayer = 1;
 
-    // SingleNativeWindow: the first window and normal ones fill the screen, dialogs are centered and shrink only to fit
+    // pixels taken by system bars and camera cutouts at the left/top and right/bottom
+    private Vector2 _safeStart;
+    private Vector2 _safeEnd;
+    private bool? _darkBars;
+
+    /// <summary>
+    /// Raised with SingleNativeWindow when the top window becomes light or dark, for the system bars' icons
+    /// </summary>
+    internal event Action<bool>? DarkBarsChanged;
+
+    /// <summary>
+    /// Keeps the windows out of the system bars and camera cutouts. In pixels; only for SingleNativeWindow.
+    /// </summary>
+    internal void SetSafeInsets(int left, int top, int right, int bottom) => Invoke(() =>
+    {
+        _safeStart = new Vector2(left, top);
+        _safeEnd = new Vector2(right, bottom);
+        _windows.ForEach(Arrange);
+    });
+
+    /// <summary>
+    /// The system switched between light and dark
+    /// </summary>
+    internal void RefreshSystemTheme() => Invoke(_themeChecked.Clear);
+
+    // SingleNativeWindow: the first window and normal ones fill the safe area, dialogs are centered and shrink only to fit
     private void Arrange(OpenWindowEntry entry)
     {
         var window = entry.Window;
-        var screen = entry.Native.PixelSize / window.Scale;
+        var screen = Vector2.Max(entry.Native.PixelSize - _safeStart - _safeEnd, Vector2.One) / window.Scale;
         window.Size = window.IsModal && _windows[0] != entry ? Vector2.Min(entry.DeclaredSize, screen) : screen;
-        var offset = (screen - window.Size) / 2 * window.Scale;
+        var offset = _safeStart + (screen - window.Size) / 2 * window.Scale;
         entry.Offset = new Vector2(MathF.Round(offset.X), MathF.Round(offset.Y));
     }
 

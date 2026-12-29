@@ -124,6 +124,14 @@ public class SingleNativeWindowTests
 
             Click(20, 20);
             Do(() => Assert.Equal(1, below));
+
+            // system bars: the window keeps out of them
+            runtime.SetSafeInsets(10, 40, 30, 20);
+            Do(() => Assert.Equal(new Vector2(760, 540), main.Size));
+            Click(20, 30);
+            Do(() => Assert.Equal(1, below));
+            Click(20, 50);
+            Do(() => Assert.Equal(2, below));
         }
         finally
         {

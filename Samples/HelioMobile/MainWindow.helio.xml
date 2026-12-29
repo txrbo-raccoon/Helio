@@ -1,4 +1,4 @@
-<Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x" x:Class="HelioMobile.MainWindow" Title="Helio" Size="360,640" FullScreen="true"
+<Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x" x:Class="HelioMobile.MainWindow" Title="Helio" Size="360,640" ThemeMode="System"
         StylesheetFiles="Styles.css">
     <Label Text="{Loc Title}" Position="16,24" FontSize="22" />
     <ImageView Source="img/logo.png" Position="264,16" Size="80,40" Anchor="Top,Right" />

@@ -12,11 +12,19 @@ internal static class SystemTheme
     private const int CommandTimeoutMs = 1000;
 
     /// <summary>
+    /// Replaces the detection where the setting needs platform APIs (Android)
+    /// </summary>
+    public static Func<bool>? Detector { get; set; }
+
+    /// <summary>
     /// False when the setting can't be read
     /// </summary>
     // shortcut: GNOME's setting only on Linux (KDE and others read as light); use the freedesktop settings portal over D-Bus for full coverage
     public static bool PrefersDark()
     {
+        if (Detector is { } detector)
+            return detector();
+
         try
         {
             if (OperatingSystem.IsWindows())
