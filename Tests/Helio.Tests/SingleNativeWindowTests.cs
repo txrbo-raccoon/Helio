@@ -83,6 +83,28 @@ public class SingleNativeWindowTests
             Tap(20, 20);
             Do(() => Assert.Equal((2, 0), (clicks, below)));
 
+            // a lost graphics device gets a new renderer, and drawing goes on with it
+            uint Pixel()
+            {
+                uint id = Enumerable.Range(1, 100).Select(i => (uint)i).First(i => SDL_GetWindowFromID(i) != 0);
+                var rect = new SDL_Rect { x = 315, y = 265, w = 1, h = 1 };
+                uint pixel = 0;
+                unsafe { Assert.Equal(0, SDL_RenderReadPixels(SDL_GetRenderer(SDL_GetWindowFromID(id)), ref rect, SDL_PIXELFORMAT_ARGB8888, (nint)(&pixel), 4)); }
+                return pixel;
+            }
+
+            Do(() => button.BackgroundColor = System.Drawing.Color.Red);
+            Do(() => { });
+            Do(() => Assert.Equal(0xFFFF0000, Pixel()));
+            Do(() =>
+            {
+                button.BackgroundColor = System.Drawing.Color.Blue;
+                var reset = new SDL_Event { type = (SDL_EventType)0x2001 };
+                SDL_PushEvent(ref reset);
+            });
+            Do(() => { });
+            Do(() => Assert.Equal(0xFF0000FF, Pixel()));
+
             // a normal window fills the screen, over the dialog
             var page = new Window { Size = new(300, 300) };
             Do(() => dialog.ShowWindow(page));

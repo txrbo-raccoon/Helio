@@ -50,6 +50,8 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
     // SDL2 2.0.18+ sends it; SDL2-CS predates it
     private const SDL_WindowEventID DisplayChanged = (SDL_WindowEventID)18;
+    // SDL_RENDER_DEVICE_RESET, missing there too
+    private const SDL_EventType DeviceReset = (SDL_EventType)0x2001;
 
     /// <summary>
     /// Exceptions thrown by event handlers, render actions or invoked work. When nobody subscribes they are rethrown and stop the runtime.
@@ -395,6 +397,12 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             case SDL_EventType.SDL_QUIT:
                 foreach (var entry in _windows.ToArray())
                     RequestClose(entry.Window);
+                break;
+
+            // Android dropped the graphics context in the background, or the display driver restarted; the event doesn't say which window
+            case DeviceReset:
+                foreach (var native in _windows.Select(x => x.Native).Distinct())
+                    native.ResetRenderer();
                 break;
 
             case SDL_EventType.SDL_WINDOWEVENT when Find(evt.window.windowID) is { } window:

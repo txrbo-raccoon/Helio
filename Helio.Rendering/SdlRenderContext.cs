@@ -59,7 +59,7 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
         return candidates[0];
     }
 
-    private readonly nint _renderer;
+    private nint _renderer;
     private readonly Dictionary<int, nint> _fonts = [];
     private readonly Stack<SDL_Rect> _clips = new();
     // texture 0 marks a path that failed, so it isn't retried every frame
@@ -90,7 +90,9 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     // not SDL's viewport: SDL rewrites finger coordinates with it, on Android from another thread and so even mid-frame
     public Vector2 Origin { get; set; }
 
-    public SdlRenderContext(nint renderer)
+    public SdlRenderContext(nint renderer) => SetRenderer(renderer);
+
+    internal void SetRenderer(nint renderer)
     {
         _renderer = renderer;
         SDL_SetRenderDrawBlendMode(renderer, SDL_BlendMode.SDL_BLENDMODE_BLEND);
@@ -273,7 +275,8 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
         return image;
     }
 
-    public void Dispose()
+    // they belong to the renderer; drawing makes them again
+    internal void ReleaseTextures()
     {
         foreach (var (texture, _, _) in _images.Values)
         {
@@ -290,6 +293,11 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
         }
 
         _texts.Clear();
+    }
+
+    public void Dispose()
+    {
+        ReleaseTextures();
 
         foreach (var font in _fonts.Values)
             SDL_ttf.TTF_CloseFont(font);

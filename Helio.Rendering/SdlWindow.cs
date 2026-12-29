@@ -11,7 +11,7 @@ public sealed class SdlWindow : IDisposable
 {
     public uint Id { get; }
     public nint Handle { get; }
-    public nint Renderer { get; }
+    public nint Renderer { get; private set; }
     public IRenderContext Context => _context;
 
     /// <summary>
@@ -51,6 +51,20 @@ public sealed class SdlWindow : IDisposable
         _context = new SdlRenderContext(Renderer);
         _title = title;
         _borderless = flags.HasFlag(SDL_WindowFlags.SDL_WINDOW_BORDERLESS);
+    }
+
+    /// <summary>
+    /// Replaces the renderer after the system lost its graphics device and every texture with it (SDL_RENDER_DEVICE_RESET)
+    /// </summary>
+    public void ResetRenderer()
+    {
+        _context.ReleaseTextures();
+        SDL_DestroyRenderer(Renderer);
+        Renderer = SDL_CreateRenderer(Handle, -1, SDL_RendererFlags.SDL_RENDERER_ACCELERATED);
+        if (Renderer == 0)
+            throw new InvalidOperationException($"Couldn't create SDL renderer: {SDL_GetError()}");
+
+        _context.SetRenderer(Renderer);
     }
 
     private string _title;

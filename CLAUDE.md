@@ -132,10 +132,11 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - **Several windows** (`HelioRuntime.SingleNativeWindow`, on for Android, internal; tests use it on SDL's dummy driver): SDL2 allows one native window there, so every `Window` is drawn in the first one's, in opening order. Normal windows fill the screen and cover those below; `ShowModal` ones keep their size (shrunk to fit), centered over a dimmed background. The last one opened gets all input. The first sets the title, icon and fullscreen; the others take their opener's `Scale` unless they set their own.
 - The dialog's offset is `SdlRenderContext.Origin`, not SDL's viewport: SDL rewrites finger coordinates by the viewport, from Java's thread.
 - Back (`HelioRuntime.GoBack`, called by `HelioActivity`): the system closes its keyboard first, then the top popup closes, then the top window through `Closing`; closing the last one ends the app.
+- Lost graphics context: on `SDL_RENDER_DEVICE_RESET` the runtime calls `SdlWindow.ResetRenderer()` (new renderer, texture caches emptied, fonts kept) on every window; Direct3D 11/12 send the same event. Checked on the phone by destroying the GL context before going to the background (`eglDestroyContext`); the Windows path is untested.
 - Orientation: SDL overrides the activity's, so set it with `[assembly: MetaData("SDL_ENV.SDL_IOS_ORIENTATIONS", Value = "LandscapeLeft LandscapeRight")]`.
 - The system keyboard follows the focused `TakesTextInput` control (`HelioRuntime.UpdateSystemKeyboard`); with `TouchMode`, Helio's own shows instead.
 - The `monodroid-assembly` "Could not load library 'SDL2.dll'" log lines are harmless: the runtime tries that name before `SdlLibraries`' resolver.
-- Left: `SDL_RENDER_DEVICE_RESET` (lost GL context) isn't handled, `ThemeMode.System` reads as light, no safe-area insets, NativeAOT untested, no NuGet package.
+- Left: `ThemeMode.System` reads as light, no safe-area insets, NativeAOT untested, no NuGet package.
 
 ### Layout XML (`*.helio.xml`)
 ```xml
