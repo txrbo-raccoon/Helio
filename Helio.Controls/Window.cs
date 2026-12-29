@@ -518,23 +518,28 @@ public class Window : Panel
         if (IsBlocked(hit))
             hit = null;
 
-        if (hit != _hovered)
-        {
-            _hoverTime = 0;
-            _toolTipFor = null;
-            _toolTipSuppressed = false;
-
-            if (_hovered is not null)
-                _hovered.IsHovered = false;
-
-            _hovered = hit;
-
-            if (hit is not null)
-                hit.IsHovered = true;
-        }
+        SetHovered(hit);
 
         // a pressed control keeps receiving moves while dragging
         (_pressed ?? hit)?.OnMouseMove(point);
+    }
+
+    private void SetHovered(Control? hit)
+    {
+        if (hit == _hovered)
+            return;
+
+        _hoverTime = 0;
+        _toolTipFor = null;
+        _toolTipSuppressed = false;
+
+        if (_hovered is not null)
+            _hovered.IsHovered = false;
+
+        _hovered = hit;
+
+        if (hit is not null)
+            hit.IsHovered = true;
     }
 
     public void HandleMouseDown(Vector2 point, MouseButton button, KeyModifiers modifiers = KeyModifiers.None)
@@ -858,6 +863,9 @@ public class Window : Panel
                 _fling = _panVelocity;
                 break;
         }
+
+        // a lifted finger is over nothing
+        SetHovered(null);
     }
 
     /// <summary>

@@ -1,0 +1,4 @@
+Title = Helio en Android
+Add = Añadir
+Placeholder = Escribe algo
+Keyboard = Teclado de Helio

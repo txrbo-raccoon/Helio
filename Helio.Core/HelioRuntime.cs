@@ -107,7 +107,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                 throw new InvalidOperationException($"Couldn't initialize SDL_TTF: {SDL_GetError()}");
 
             ttfReady = true;
-            SDL_StartTextInput();
+            // on Android it opens the system keyboard, so UpdateSystemKeyboard decides there
+            if (!OperatingSystem.IsAndroid())
+                SDL_StartTextInput();
             var clock = Stopwatch.StartNew();
 
             while (!_stopping)
@@ -128,6 +130,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                     Guard(action);
                     changed = true;
                 }
+
+                if (changed && OperatingSystem.IsAndroid())
+                    UpdateSystemKeyboard();
 
                 float elapsed = (float)clock.Elapsed.TotalSeconds;
                 clock.Restart();
@@ -197,7 +202,10 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             window.Display);
         window.SystemScale = SdlWindow.DisplayScale(native.CurrentDisplay);
         native.Scale = window.Scale;
-        native.PixelSize = window.Size * window.Scale;
+        if (native.HasFixedSize)
+            window.Size = native.PixelSize / window.Scale;
+        else
+            native.PixelSize = window.Size * window.Scale;
         native.FullScreen = window.FullScreen;
         native.ActionFailed += Report;
         string? icon = null;
@@ -218,15 +226,15 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             native.DarkTitleBar = window.IsDarkMode;
             native.Display = window.Display;
             native.FullScreen = window.FullScreen;
+            native.Borderless = window.Borderless;
             if (native.Scale != window.Scale)
             {
                 native.Scale = window.Scale;
-                // a fullscreen window keeps its pixels and gets fewer units instead
-                if (native.FullScreen)
+                // a window that fills the screen keeps its pixels and gets fewer units instead
+                if (native.HasFixedSize)
                     window.Size = native.PixelSize / window.Scale;
                 else
                     native.PixelSize = window.Size * window.Scale;
-            native.Borderless = window.Borderless;
             }
 
             window.Draw(native.Context);
@@ -407,6 +415,32 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
         SDL_SetCursor(cursor);
     }
 
+    // the text control the Android system keyboard is open for
+    private Control? _typing;
+
+    // Android: the system keyboard follows the focused text control, unless TouchMode shows Helio's own
+    private void UpdateSystemKeyboard()
+    {
+        var focused = _windows.Values.Select(x => x.Window).FirstOrDefault() is { TouchMode: false, Focused: { TakesTextInput: true } control } ? control : null;
+        if (focused == _typing)
+            return;
+
+        _typing = focused;
+        if (focused is null)
+        {
+            SDL_StopTextInput();
+            return;
+        }
+
+        // Android pans the window so this area stays above the keyboard
+        float scale = focused.Root is Window window ? window.Scale : 1;
+        var position = focused.AbsolutePosition * scale;
+        var size = focused.Size * scale;
+        var area = new SDL_Rect { x = (int)position.X, y = (int)position.Y, w = (int)size.X, h = (int)size.Y };
+        SDL_SetTextInputRect(ref area);
+        SDL_StartTextInput();
+    }
+
     // one finger at a time: taps, pans and drags; pinch and other multi-finger gestures are ignored
     private void HandleFinger(SDL_Event evt)
     {
@@ -440,6 +474,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             default:
                 _finger = null;
                 window.HandleTouchUp(point);
+                // the user may have closed the system keyboard: tapping the text control again reopens it
+                if (SDL_IsScreenKeyboardShown(native.Handle) == SDL_bool.SDL_FALSE)
+                    _typing = null;
                 break;
         }
     }

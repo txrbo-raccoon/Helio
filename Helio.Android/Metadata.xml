@@ -1,0 +1,3 @@
+<metadata>
+    <remove-node path="/api/package[@name='org.libsdl.app']/*[not(@name='SDLActivity')]" />
+</metadata>

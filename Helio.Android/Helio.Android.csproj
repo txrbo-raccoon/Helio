@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Not in Helio.sln: building it needs the .NET android workload and the Android SDK -->
+    <PropertyGroup>
+        <!-- the android workload of SDK 11 targets net11.0-android; the net10.0 Helio libraries work from it -->
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <!-- a Helio.Android namespace would hide the global Android one from every Helio.* file -->
+        <RootNamespace>Helio.Core</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Description>Android host for Helio: an activity that runs a Helio window on SDL2.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- SDL's own Java side, unmodified and from the same release as the native libraries; Metadata.xml binds only its activity to C# -->
+      <AndroidJavaSource Update="java\**\*.java" Bind="true" />
+      <TransformFile Include="Metadata.xml" />
+      <!-- built by `make sdl-android` -->
+      <AndroidNativeLibrary Include="..\Helio.Rendering\runtimes\android-arm64\native\*.so" Abi="arm64-v8a" />
+      <AndroidNativeLibrary Include="..\Helio.Rendering\runtimes\android-x64\native\*.so" Abi="x86_64" />
+    </ItemGroup>
+
+</Project>

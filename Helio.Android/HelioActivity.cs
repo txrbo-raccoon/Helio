@@ -1,0 +1,81 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Android.OS;
+using Org.Libsdl.App;
+
+namespace Helio.Core;
+
+/// <summary>
+/// Android entry point: derive from it, mark the class with [Activity(MainLauncher = true)] and return the app's window.
+/// Files in the project's Assets/helio folder are found by <see cref="Helio.Controls.Assets"/> (images, stylesheets, texts).
+/// </summary>
+// shortcut: one window per app, SDL2's limit on Android; Window.ShowWindow and ShowModal fail until extra windows are drawn inside the main one
+public abstract class HelioActivity : SDLActivity
+{
+    // Android's own assets (webkit, images) sit in the root folder, so Helio's have theirs
+    private const string AssetFolder = "helio";
+
+    private static HelioActivity? _current;
+
+    /// <summary>
+    /// Makes the app's only window. Runs on the Helio thread; the window fills the screen whatever its Size.
+    /// </summary>
+    protected abstract Helio.Controls.Window CreateWindow();
+
+    protected override unsafe void OnCreate(Bundle? savedInstanceState)
+    {
+        // before SDL starts its thread, which calls Main
+        _current = this;
+        HelioSetMain(&Main);
+        base.OnCreate(savedInstanceState);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Main()
+    {
+        Helio.Controls.Assets.BaseDirectory = _current!.ExtractAssets();
+        new HelioApp().Run(_current.CreateWindow());
+    }
+
+    // files in an APK have no path, so the app's Assets/helio folder is copied to storage, again after each install or update.
+    // The copy is replaced as a whole: apps must keep their own data elsewhere.
+    private string ExtractAssets()
+    {
+        string target = Path.Combine(FilesDir!.AbsolutePath, AssetFolder);
+        string marker = target + ".version";
+        string version = PackageManager!.GetPackageInfo(PackageName!, 0)!.LastUpdateTime.ToString();
+        if (File.Exists(marker) && File.ReadAllText(marker) == version)
+            return target;
+
+        if (Directory.Exists(target))
+            Directory.Delete(target, true);
+        Directory.CreateDirectory(target);
+        CopyAssets(AssetFolder, target);
+        // last, so an interrupted copy starts over
+        File.WriteAllText(marker, version);
+        return target;
+    }
+
+    private void CopyAssets(string folder, string target)
+    {
+        foreach (string name in Assets!.List(folder) ?? [])
+        {
+            string source = $"{folder}/{name}", path = Path.Combine(target, name);
+            // files list nothing, and an APK has no empty folders
+            if (Assets.List(source) is { Length: > 0 })
+            {
+                Directory.CreateDirectory(path);
+                CopyAssets(source, path);
+                continue;
+            }
+
+            using var input = Assets.Open(source);
+            using var output = File.Create(path);
+            input.CopyTo(output);
+        }
+    }
+
+    // main.c
+    [DllImport("main", CallingConvention = CallingConvention.Cdecl)]
+    private static extern unsafe void HelioSetMain(delegate* unmanaged[Cdecl]<void> main);
+}

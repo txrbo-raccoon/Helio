@@ -42,6 +42,27 @@ public class TouchTests
     }
 
     [Fact]
+    public void LiftingTheFinger_LeavesNothingHovered()
+    {
+        var list = AddList();
+        var button = new Button { Size = new(100, 30) };
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        _window.Add(button);
+
+        _window.HandleTouchDown(new(50, 15));
+        Assert.True(button.IsHovered);
+        _window.HandleTouchUp(new(50, 15));
+        Assert.False(button.IsHovered);
+        Assert.Equal(1, clicks);
+
+        _window.HandleTouchDown(new(50, 311));
+        _window.HandleTouchUp(new(50, 311));
+        Assert.False(list.IsHovered);
+        Assert.Equal(0, list.SelectedIndex);
+    }
+
+    [Fact]
     public void Fling_KeepsScrollingAfterRelease_AndStops()
     {
         AddList();

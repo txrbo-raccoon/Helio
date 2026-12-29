@@ -38,20 +38,21 @@ CMAKE_FLAGS := -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(abspath $(SDL
                -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 # the policy minimum lets CMake 4 configure the vendored FreeType, which still asks for CMake < 3.5
 
-.PHONY: help build test run designer pos bench publish nuget sdl sdl-clean clean
+.PHONY: help build test run designer pos bench publish nuget sdl sdl-android sdl-clean clean
 
 help:
-	@echo "make build      build the solution ($(CONFIG))"
-	@echo "make test       run the xunit tests"
-	@echo "make run        run the sample app"
-	@echo "make designer   run Balloon, the layout designer (FILE=path/to/Layout.helio.xml to open one)"
-	@echo "make pos        run the HelioPos sample"
-	@echo "make bench      run the frame-time benchmark"
-	@echo "make publish    NativeAOT publish of the sample app for $(PUBLISH_RID) (RID=... to change)"
-	@echo "make nuget      pack every Helio package into $(NUGET_OUT)"
-	@echo "make sdl        clone SDL2 $(SDL_VERSION), SDL2_ttf $(TTF_VERSION) and SDL2_image $(IMAGE_VERSION), build them and copy them to $(NATIVE_DIR)"
-	@echo "make sdl-clean  delete the SDL sources and build ($(SDL_BUILD))"
-	@echo "make clean      dotnet clean, plus $(NUGET_OUT)"
+	@echo "make build      	 build the solution ($(CONFIG))"
+	@echo "make test       	 run the xunit tests"
+	@echo "make run        	 run the sample app"
+	@echo "make designer   	 run Balloon, the layout designer (FILE=path/to/Layout.helio.xml to open one)"
+	@echo "make pos        	 run the HelioPos sample"
+	@echo "make bench      	 run the frame-time benchmark"
+	@echo "make publish    	 NativeAOT publish of the sample app for $(PUBLISH_RID) (RID=... to change)"
+	@echo "make nuget      	 pack every Helio package into $(NUGET_OUT)"
+	@echo "make sdl        	 clone SDL2 $(SDL_VERSION), SDL2_ttf $(TTF_VERSION) and SDL2_image $(IMAGE_VERSION), build them and copy them to $(NATIVE_DIR)"
+	@echo "make sdl-android 	 build the same libraries for Android (ANDROID_ABI=$(ANDROID_ABI)) with the NDK in ANDROID_NDK_HOME"
+	@echo "make sdl-clean  	 delete the SDL sources and build ($(SDL_BUILD))"
+	@echo "make clean      	 dotnet clean, plus $(NUGET_OUT)"
 
 build:
 	dotnet build Helio.sln -c $(CONFIG)
@@ -101,6 +102,39 @@ ifeq ($(HOST_RID),osx-arm64)
 	for lib in $(SDL_LIBS); do codesign --force --sign - $(NATIVE_DIR)/$$(basename $$lib); done
 endif
 	@echo "SDL libraries for $(HOST_RID) are in $(NATIVE_DIR)"
+
+# Android ABI -> NuGet runtime identifier and clang target
+ANDROID_ABI      ?= arm64-v8a
+ANDROID_RID      := $(if $(filter x86_64,$(ANDROID_ABI)),android-x64,android-arm64)
+ANDROID_TRIPLE   := $(if $(filter x86_64,$(ANDROID_ABI)),x86_64,aarch64)-linux-android
+ANDROID_API      ?= 24
+ANDROID_NDK_HOME ?= /opt/android-ndk
+ANDROID_BUILD    := $(SDL_BUILD)/$(ANDROID_RID)
+ANDROID_PREFIX   := $(abspath $(ANDROID_BUILD)/prefix)
+ANDROID_NATIVE   := Helio.Rendering/runtimes/$(ANDROID_RID)/native
+# the NDK toolchain only searches its sysroot unless FIND_ROOT_PATH says otherwise
+ANDROID_FLAGS    := -DCMAKE_TOOLCHAIN_FILE=$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake -DANDROID_ABI=$(ANDROID_ABI) \
+                    -DANDROID_PLATFORM=android-$(ANDROID_API) -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(ANDROID_PREFIX) \
+                    -DCMAKE_FIND_ROOT_PATH=$(ANDROID_PREFIX) -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+JOBS             ?= 6
+
+sdl-android: $(SDL_BUILD)/src/SDL $(SDL_BUILD)/src/SDL_ttf $(SDL_BUILD)/src/SDL_image
+	cmake -S $(SDL_BUILD)/src/SDL -B $(ANDROID_BUILD)/sdl $(ANDROID_FLAGS) -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF
+	cmake --build $(ANDROID_BUILD)/sdl --parallel $(JOBS)
+	cmake --install $(ANDROID_BUILD)/sdl
+	cmake -S $(SDL_BUILD)/src/SDL_ttf -B $(ANDROID_BUILD)/ttf $(ANDROID_FLAGS) -DSDL2TTF_VENDORED=ON -DSDL2TTF_HARFBUZZ=OFF -DSDL2TTF_SAMPLES=OFF
+	cmake --build $(ANDROID_BUILD)/ttf --parallel $(JOBS)
+	cmake --install $(ANDROID_BUILD)/ttf
+	cmake -S $(SDL_BUILD)/src/SDL_image -B $(ANDROID_BUILD)/image $(ANDROID_FLAGS) -DSDL2IMAGE_VENDORED=OFF -DSDL2IMAGE_BACKEND_STB=ON \
+		-DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_JXL=OFF -DSDL2IMAGE_TIF=OFF -DSDL2IMAGE_WEBP=OFF -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF
+	cmake --build $(ANDROID_BUILD)/image --parallel $(JOBS)
+	cmake --install $(ANDROID_BUILD)/image
+	mkdir -p $(ANDROID_NATIVE)
+	$(ANDROID_NDK_HOME)/toolchains/llvm/prebuilt/*/bin/clang --target=$(ANDROID_TRIPLE)$(ANDROID_API) -shared -O2 \
+		-Wl,-soname,libmain.so -Wl,-z,max-page-size=16384 Helio.Android/main.c -o $(ANDROID_NATIVE)/libmain.so
+	for lib in SDL2 SDL2_ttf SDL2_image; do \
+		$(ANDROID_NDK_HOME)/toolchains/llvm/prebuilt/*/bin/llvm-strip --strip-unneeded $(ANDROID_PREFIX)/lib/lib$$lib.so -o $(ANDROID_NATIVE)/lib$$lib.so || exit 1; done
+	@echo "SDL libraries for $(ANDROID_RID) are in $(ANDROID_NATIVE)"
 
 $(SDL_BUILD)/src/SDL:
 	git clone --depth 1 --branch release-$(SDL_VERSION) https://github.com/libsdl-org/SDL.git $@

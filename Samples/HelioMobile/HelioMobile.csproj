@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+        <ApplicationId>dev.helio.mobile</ApplicationId>
+        <ApplicationTitle>Helio</ApplicationTitle>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Android\Helio.Android.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="**\*.helio.xml" />
+      <!-- its Button and ListView would clash with Helio's controls -->
+      <Using Remove="Android.Widget" />
+    </ItemGroup>
+
+</Project>

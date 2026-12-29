@@ -5,7 +5,7 @@ using SDL2;
 namespace Helio.Rendering;
 
 /// <summary>
-/// SDL2-CS and Helio.Rendering import "SDL2.dll", "SDL2_ttf.dll" and "SDL2_image.dll", names .NET never maps to the Linux/macOS sonames.
+/// SDL2-CS and Helio.Rendering import "SDL2.dll", "SDL2_ttf.dll" and "SDL2_image.dll", names .NET never maps to the Linux/macOS/Android ones.
 /// </summary>
 public static class SdlLibraries
 {
@@ -25,6 +25,9 @@ public static class SdlLibraries
 
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath)
     {
+        if (OperatingSystem.IsAndroid())
+            return NativeLibrary.TryLoad($"lib{Path.GetFileNameWithoutExtension(name)}.so", assembly, searchPath, out var library) ? library : 0;
+
         string? file = (name, OperatingSystem.IsLinux(), OperatingSystem.IsMacOS()) switch
         {
             ("SDL2.dll", true, _) => "libSDL2-2.0.so.0",

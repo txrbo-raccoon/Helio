@@ -1,0 +1,9 @@
+<Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x" x:Class="HelioMobile.MainWindow" Title="Helio" Size="360,640" FullScreen="true"
+        StylesheetFiles="Styles.css">
+    <Label Text="{Loc Title}" Position="16,24" FontSize="22" />
+    <ImageView Source="img/logo.png" Position="264,16" Size="80,40" Anchor="Top,Right" />
+    <TextBox x:Name="input" Position="16,64" Size="328,44" PlaceholderText="{Loc Placeholder}" Anchor="Top,Left,Right" />
+    <Button Text="{Loc Add}" StyleClass="primary" Position="16,120" Size="328,48" Anchor="Top,Left,Right" Click="OnAdd" />
+    <CheckBox x:Name="helioKeyboard" Text="{Loc Keyboard}" Position="16,184" CheckedChanged="OnKeyboardChanged" />
+    <ListBox x:Name="list" Position="16,220" Size="328,404" Anchor="All" />
+</Window>

@@ -64,11 +64,12 @@ public sealed class SdlWindow : IDisposable
     private static int ClampDisplay(int display) => display >= 0 && display < DisplayCount ? display : 0;
 
     /// <summary>
-    /// Pixels per unit of a display: its DPI / 96 on Windows, 1 elsewhere
+    /// Pixels per unit of a display: its DPI / 96 on Windows, its density (DPI / 160) on Android, 1 elsewhere
     /// </summary>
     // shortcut: macOS and Linux report physical DPI here, not the desktop scale; use SDL_GetWindowSizeInPixels with SDL3 or per-OS settings there
     public static float DisplayScale(int display) =>
-        OperatingSystem.IsWindows() && SDL_GetDisplayDPI(ClampDisplay(display), out _, out float dpi, out _) == 0 && dpi > 0 ? dpi / 96f : 1;
+        OperatingSystem.IsWindows() && SDL_GetDisplayDPI(ClampDisplay(display), out _, out float dpi, out _) == 0 && dpi > 0 ? dpi / 96f :
+        OperatingSystem.IsAndroid() && SDL_GetDisplayDPI(ClampDisplay(display), out float density, out _, out _) == 0 && density > 0 ? density / 160f : 1;
 
     // SDL2-CS doesn't bind it
     [DllImport("SDL2.dll", CallingConvention = CallingConvention.Cdecl)]
@@ -117,6 +118,10 @@ public sealed class SdlWindow : IDisposable
     }
 
     /// <summary>
+    /// The screen decides the size, not the app: fullscreen, and always on Android
+    /// </summary>
+    public bool HasFixedSize => _fullScreen || OperatingSystem.IsAndroid();
+
     /// <summary>
     /// No title bar or borders. Ignored while <see cref="FullScreen"/> (SDL would drop it): set it again after leaving.
     /// </summary>
@@ -133,6 +138,7 @@ public sealed class SdlWindow : IDisposable
         }
     }
 
+    /// <summary>
     /// Size of the drawable area in pixels
     /// </summary>
     public Vector2 PixelSize

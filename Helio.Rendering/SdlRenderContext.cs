@@ -12,6 +12,7 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     /// </summary>
     public static string FontPath { get; set; } =
         OperatingSystem.IsWindows() ? @"C:\Windows\Fonts\segoeui.ttf" :
+        OperatingSystem.IsAndroid() ? "/system/fonts/Roboto-Regular.ttf" :
         OperatingSystem.IsMacOS() ? "/System/Library/Fonts/Supplemental/Arial.ttf" :
         LinuxFont();
 
