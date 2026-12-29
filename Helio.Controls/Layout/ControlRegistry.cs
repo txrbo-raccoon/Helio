@@ -122,6 +122,7 @@ public sealed class ControlRegistry
             .Property("TouchMode", c => c.TouchMode, (c, v) => c.TouchMode = v)
             .Property("Scale", c => c.Scale, (c, v) => c.Scale = v)
             .Property("FullScreen", c => c.FullScreen, (c, v) => c.FullScreen = v)
+            .Property("Borderless", c => c.Borderless, (c, v) => c.Borderless = v)
             .Property("Display", c => c.Display, (c, v) => c.Display = v)
             .Event("PreviewKeyDown")
             .Event("Closing")

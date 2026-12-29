@@ -12,17 +12,29 @@ public class DropDownButton : Control
 {
     public event EventHandler? Click;
 
+    /// <summary>
+    /// Color shown as the button's background; null or a transparent color leaves the normal button
+    /// </summary>
+    public Func<Color>? Swatch { get; set; }
+
     protected override void OnClick() => Click?.Invoke(this, EventArgs.Empty);
 
     protected override void OnDraw(IRenderContext ctx)
     {
         var pos = AbsolutePosition;
+        var arrow = Styled("TextColor", Color.Black);
         ctx.FillRect(pos, Size, Styled("BackgroundColor", Color.LightGray));
+        if (Swatch?.Invoke() is { A: > 0 } swatch)
+        {
+            ctx.FillRect(pos, Size, swatch);
+            arrow = swatch.GetBrightness() > 0.5f ? Color.Black : Color.White;
+        }
+
         ctx.DrawRect(pos, Size, Styled("BorderColor", Color.Gray));
 
         var tip = pos + Size / 2 + new Vector2(0, 2);
         for (int row = 0; row < 4; row++)
-            ctx.FillRect(new Vector2(tip.X - row, tip.Y - row), new Vector2(2 * row + 1, 1), Styled("TextColor", Color.Black));
+            ctx.FillRect(new Vector2(tip.X - row, tip.Y - row), new Vector2(2 * row + 1, 1), arrow);
     }
 }
 
@@ -151,4 +163,64 @@ public class DockEditor : ZonePicker
     }
 
     protected override void OnZoneClick(int index) => _picked(Styles[index]);
+}
+
+/// <summary>
+/// Color picker: a grid with every color name layouts accept, and the name under the mouse below it; picking one closes the popup
+/// </summary>
+// shortcut: named colors only, #RRGGBB is typed in the row; add sliders if that gets tedious
+public class ColorEditor : ZonePicker
+{
+    private const int Columns = 12;
+    private const float Cell = 18;
+
+    // grays first, then by hue
+    private static readonly Color[] Colors = Enum.GetValues<KnownColor>().Select(Color.FromKnownColor).Where(x => !x.IsSystemColor)
+        .OrderBy(x => x.GetSaturation() > 0).ThenBy(x => x.GetHue()).ThenBy(x => x.GetBrightness()).ToArray();
+
+    private readonly Color _value;
+    private readonly Action<Color> _picked;
+    private string _name;
+
+    public ColorEditor(Color value, Action<Color> picked)
+    {
+        _value = value;
+        _picked = picked;
+        _name = value.IsNamedColor ? value.Name : "";
+        Size = new Vector2(Columns * Cell + 8, MathF.Ceiling(Colors.Length / (float)Columns) * Cell + 28);
+    }
+
+    protected override IEnumerable<(RectangleF, bool, string?)> Zones =>
+        Colors.Select((color, i) => (new RectangleF(4 + i % Columns * Cell, 4 + i / Columns * Cell, Cell, Cell), color.ToArgb() == _value.ToArgb(), (string?)color.Name));
+
+    protected override void OnZoneClick(int index) => _picked(Colors[index]);
+
+    protected override void OnMouseMove(Vector2 position)
+    {
+        var local = position - AbsolutePosition;
+        foreach (var (zone, _, name) in Zones)
+        {
+            if (zone.Contains(local.X, local.Y))
+                _name = name!;
+        }
+    }
+
+    protected override void OnDraw(IRenderContext ctx)
+    {
+        var pos = AbsolutePosition;
+        var text = Styled("TextColor", Color.Black);
+        ctx.FillRect(pos, Size, Styled("BackgroundColor", Color.White));
+        ctx.DrawRect(pos, Size, Styled("BorderColor", Color.Gray));
+
+        int index = 0;
+        foreach (var (zone, selected, _) in Zones)
+        {
+            var cell = pos + new Vector2(zone.X, zone.Y);
+            ctx.FillRect(cell + Vector2.One, new Vector2(Cell - 2), Colors[index++]);
+            if (selected)
+                ctx.DrawRect(cell, new Vector2(Cell), text);
+        }
+
+        ctx.DrawText(_name, pos + new Vector2(6, Size.Y - 20), text, 12);
+    }
 }

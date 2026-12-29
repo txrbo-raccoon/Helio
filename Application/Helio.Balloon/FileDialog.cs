@@ -5,7 +5,7 @@ using Helio.Controls;
 namespace Helio.Balloon;
 
 /// <summary>
-/// Modal file browser for layouts, shown as a popup: Escape or Cancel closes it
+/// Modal file browser, for layouts by default, shown as a popup: Escape or Cancel closes it
 /// </summary>
 public class FileDialog : Panel
 {
@@ -14,6 +14,7 @@ public class FileDialog : Panel
     private static readonly Vector2 DialogSize = new(480, 360);
 
     private readonly bool _save;
+    private readonly string[] _extensions;
     private readonly Action<string> _accepted;
     private readonly Label _folderLabel = new() { Position = new Vector2(12, 40) };
     private readonly EntryList _entries = new() { Position = new Vector2(12, 62), Size = new Vector2(456, 200) };
@@ -22,9 +23,10 @@ public class FileDialog : Panel
     // full paths behind the list rows
     private readonly List<string> _paths = [];
 
-    private FileDialog(bool save, string folder, Action<string> accepted)
+    private FileDialog(bool save, string folder, Action<string> accepted, string? title, string[]? extensions)
     {
         _save = save;
+        _extensions = extensions ?? [Extension];
         _accepted = accepted;
 
         Size = DialogSize;
@@ -45,7 +47,7 @@ public class FileDialog : Panel
                 Choose(_paths[_entries.SelectedIndex]);
         };
 
-        Add(new Label { Text = save ? "Save layout as" : "Open layout", FontSize = 18, Position = new Vector2(12, 10) });
+        Add(new Label { Text = title ?? (save ? "Save layout as" : "Open layout"), FontSize = 18, Position = new Vector2(12, 10) });
         Add(_folderLabel);
         Add(_entries);
         Add(new Label { Text = "File name", Position = new Vector2(12, 278) });
@@ -61,9 +63,10 @@ public class FileDialog : Panel
     /// Shows the dialog centered in the window
     /// </summary>
     /// <param name="accepted">Called with the chosen full path; not called on cancel</param>
-    public static FileDialog Show(Window window, bool save, string folder, Action<string> accepted)
+    /// <param name="extensions">Files listed, ".png" style; layouts when null</param>
+    public static FileDialog Show(Window window, bool save, string folder, Action<string> accepted, string? title = null, string[]? extensions = null)
     {
-        var dialog = new FileDialog(save, folder, accepted);
+        var dialog = new FileDialog(save, folder, accepted, title, extensions);
         window.ShowPopup(dialog, (window.Size - DialogSize) / 2, modal: true);
         window.Focus(dialog._fileName);
         return dialog;
@@ -72,7 +75,7 @@ public class FileDialog : Panel
     public string Folder { get; private set; } = "";
 
     /// <summary>
-    /// Rows as shown: "..", folders ending in a separator, then layout files
+    /// Rows as shown: "..", folders ending in a separator, then the files
     /// </summary>
     public IReadOnlyList<string> Entries => _entries.Items;
 
@@ -90,7 +93,7 @@ public class FileDialog : Panel
         try
         {
             folders = Directory.GetDirectories(folder);
-            files = Directory.GetFiles(folder, "*" + Extension);
+            files = Directory.GetFiles(folder).Where(x => _extensions.Any(e => x.EndsWith(e, StringComparison.OrdinalIgnoreCase))).ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

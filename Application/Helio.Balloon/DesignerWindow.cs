@@ -14,6 +14,7 @@ public partial class DesignerWindow
         DropDownButton { background-color: var(--control); border-color: var(--input-border); color: var(--text); }
         DropDownButton:hover { background-color: var(--control-hover); }
         TextBox.invalid, Label.error { color: #C80000; }
+        Label.set { color: var(--accent); }
 
         @media (prefers-color-scheme: dark) {
             DesignCanvas { background-color: #181818; }
@@ -49,7 +50,7 @@ public partial class DesignerWindow
         Stylesheets.Add(Stylesheet.Parse(Css));
 
         canvas.Registry = _registry;
-        canvas.PlaceFailed += (_, message) => status.Text = $"Could not place: {message}";
+        canvas.Failed += (_, message) => status.Text = message;
 
         BuildMenu();
 

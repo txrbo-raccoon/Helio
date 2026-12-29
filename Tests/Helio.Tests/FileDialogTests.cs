@@ -1,6 +1,7 @@
 using System.Numerics;
 using Helio.Balloon;
 using Helio.Controls;
+using Helio.Controls.Layout;
 
 namespace Helio.Tests;
 
@@ -134,5 +135,47 @@ public sealed class FileDialogTests : IDisposable
         var designer = new DesignerWindow(null) { TextMeasurer = new FakeRenderContext() };
         designer.Save();
         Assert.True(designer.HasPopups);
+    }
+
+    [Fact]
+    public void PropertyGrid_BrowsesForPaths_RelativeInsideTheLayoutFolder()
+    {
+        File.WriteAllText(Path.Combine(_dir.FullName, "sub", "logo.PNG"), "");
+        var before = Assets.BaseDirectory;
+        try
+        {
+            var canvas = new DesignCanvas { Size = new(400, 600) };
+            var grid = new PropertyGrid { Position = new(400, 0), Size = new(400, 600) };
+            _window.Add(canvas);
+            _window.Add(grid);
+            canvas.Document = LayoutLoader.Load(Layout, ControlRegistry.CreateDefault());
+            var button = (Button)canvas.Document.Root.Children[0].Control;
+            grid.Show(canvas, canvas.Document.Root.Children[0]);
+
+            // the row's editor comes right after its name
+            void Browse(string name)
+            {
+                var children = grid.Children.ToList();
+                _window.Focus(children[children.FindIndex(c => c is Label { Text: var text } && text == "Image") + 1]);
+                _window.HandleKeyDown(Key.Enter);
+                var dialog = Assert.IsType<FileDialog>(_window.Focused!.Parent);
+                dialog.Navigate(Path.Combine(_dir.FullName, "sub"));
+                Assert.Equal(["..", "logo.PNG"], dialog.Entries);
+                dialog.FileName = name;
+                dialog.Accept();
+            }
+
+            Assets.BaseDirectory = _dir.FullName;
+            Browse("logo.PNG");
+            Assert.Equal("sub/logo.PNG", button.Image);
+
+            Assets.BaseDirectory = Path.Combine(_dir.FullName, "other");
+            Browse("logo.PNG");
+            Assert.Equal(Path.Combine(_dir.FullName, "sub", "logo.PNG"), button.Image);
+        }
+        finally
+        {
+            Assets.BaseDirectory = before;
+        }
     }
 }

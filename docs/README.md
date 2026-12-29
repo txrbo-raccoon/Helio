@@ -361,6 +361,7 @@ Localization.Culture = CultureInfo.GetCultureInfo("en");   // re-runs every {Loc
 
 - **`Window.Scale`** is pixels per layout unit. It defaults to `SystemScale`, which comes from the display DPI on Windows. Layout, `Size` and input stay in units.
 - **`Window.FullScreen`** switches to borderless desktop fullscreen.
+- **`Window.Borderless`** hides the native title bar and borders. It can change while the window is open.
 - **`Window.Display`** is the monitor index. Changing it moves the window; `Host.DisplayCount` gives the number of monitors.
 
 ## Frames

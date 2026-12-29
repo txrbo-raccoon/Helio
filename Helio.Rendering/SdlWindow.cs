@@ -50,11 +50,13 @@ public sealed class SdlWindow : IDisposable
         Id = SDL_GetWindowID(Handle);
         _context = new SdlRenderContext(Renderer);
         _title = title;
+        _borderless = flags.HasFlag(SDL_WindowFlags.SDL_WINDOW_BORDERLESS);
     }
 
     private string _title;
     private bool? _darkTitleBar;
     private bool _fullScreen;
+    private bool _borderless;
     private int _display;
 
     public static int DisplayCount => Math.Max(SDL_GetNumVideoDisplays(), 1);
@@ -115,6 +117,22 @@ public sealed class SdlWindow : IDisposable
     }
 
     /// <summary>
+    /// <summary>
+    /// No title bar or borders. Ignored while <see cref="FullScreen"/> (SDL would drop it): set it again after leaving.
+    /// </summary>
+    public bool Borderless
+    {
+        get => _borderless;
+        set
+        {
+            if (_borderless == value || _fullScreen)
+                return;
+
+            _borderless = value;
+            SDL_SetWindowBordered(Handle, value ? SDL_bool.SDL_FALSE : SDL_bool.SDL_TRUE);
+        }
+    }
+
     /// Size of the drawable area in pixels
     /// </summary>
     public Vector2 PixelSize

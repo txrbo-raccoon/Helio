@@ -98,9 +98,9 @@ public class DesignCanvas : ScrollPanel
     public void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
-    /// Raised with the message when the tool couldn't be created, such as a frame whose file is gone or broken
+    /// Raised with the message when an edit couldn't be done, such as placing a frame whose file is gone or broken
     /// </summary>
-    public event EventHandler<string>? PlaceFailed;
+    public event EventHandler<string>? Failed;
 
     public void SetProperty(LayoutNode node, LayoutProperty property, object? value)
     {
@@ -122,6 +122,40 @@ public class DesignCanvas : ScrollPanel
         node.Bindings[property] = binding.Trim();
         node.SetProperties.Remove(property);
         NotifyChanged();
+    }
+
+    /// <summary>
+    /// Takes the property out of the layout, value or binding, so the control goes back to its default or its stylesheet's value
+    /// </summary>
+    // shortcut: a set property can't be unset on the control, so the whole document is loaded again, which expands the hierarchy; add per-property clearing if that gets slow
+    public void Reset(LayoutNode node, string property)
+    {
+        if (_document is null || Registry is null)
+            return;
+
+        // undocking first gives back the bounds from before docking, which are saved instead of the docked ones
+        if (property == "Dock")
+            node.Control.Dock = DockStyle.None;
+
+        int index = Nodes().ToList().IndexOf(node);
+        bool wasSet = node.SetProperties.Remove(property);
+        node.Bindings.Remove(property, out var binding);
+
+        try
+        {
+            Document = LayoutLoader.Load(LayoutWriter.Write(_document), Registry);
+        }
+        catch (LayoutException ex)
+        {
+            if (wasSet)
+                node.SetProperties.Add(property);
+            if (binding is not null)
+                node.Bindings[property] = binding;
+            Failed?.Invoke(this, $"Could not reset {property}: {ex.Message}");
+            return;
+        }
+
+        Selected = Nodes().ElementAt(index);
     }
 
     public void Delete(LayoutNode node)
@@ -416,7 +450,7 @@ public class DesignCanvas : ScrollPanel
         }
         catch (Exception ex) when (ex is LayoutException or IOException or UnauthorizedAccessException)
         {
-            PlaceFailed?.Invoke(this, ex.Message);
+            Failed?.Invoke(this, $"Could not place: {ex.Message}");
             return;
         }
 

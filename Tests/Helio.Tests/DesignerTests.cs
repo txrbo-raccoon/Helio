@@ -164,6 +164,12 @@ public class DesignerTests
         Assert.Equal(1, tabs.SelectedIndex);
     }
 
+    private static T Editor<T>(PropertyGrid grid, string name) where T : Control
+    {
+        var children = grid.Children.ToList();
+        return Assert.IsType<T>(children[children.FindIndex(c => c is Label { Text: var text } && text == name) + 1]);
+    }
+
     private (PropertyGrid Grid, Func<string, DropDownButton> Button) ShowGrid(LayoutNode node)
     {
         var grid = new PropertyGrid { Position = new(500, 0), Size = new(300, 600) };
@@ -171,15 +177,8 @@ public class DesignerTests
         grid.Show(_canvas, node);
         Frame();
 
-        // each row is a Label, then the editor button if it has one, then the TextBox
-        DropDownButton Button(string name)
-        {
-            var children = grid.Children.ToList();
-            int label = children.FindIndex(c => c is Label { Text: var text } && text == name);
-            return Assert.IsType<DropDownButton>(children[label + 1]);
-        }
-
-        return (grid, Button);
+        // each row is a Label, then its editor if it has one, then the TextBox
+        return (grid, name => Editor<DropDownButton>(grid, name));
     }
 
     private static Vector2 Center(Control control) => control.AbsolutePosition + control.Size / 2;
@@ -202,6 +201,98 @@ public class DesignerTests
         Assert.Equal(DockStyle.Top, _ok.Control.Dock);
         Assert.Contains("Dock", _ok.SetProperties);
         Assert.Equal(new Vector2(400, 30), _ok.Control.Size);
+    }
+
+    [Fact]
+    public void BoolRow_HasACheckBox_ThatReplacesABinding_AndFollowsTheControl()
+    {
+        _canvas.SetBinding(_ok, "Enabled", "{Binding CanSave}");
+        var (grid, _) = ShowGrid(_ok);
+        var check = Editor<CheckBox>(grid, "Enabled");
+        Assert.True(check.Checked);
+        Assert.Contains("Enabled", _ok.Bindings.Keys); // showing the row changes nothing
+
+        Click(Center(check));
+        Assert.False(_ok.Control.Enabled);
+        Assert.Contains("Enabled", _ok.SetProperties);
+        Assert.Empty(_ok.Bindings);
+
+        _ok.Control.Enabled = true;
+        Frame();
+        Assert.True(check.Checked);
+    }
+
+    [Fact]
+    public void EnumRow_DropsDownItsNames()
+    {
+        var (_, button) = ShowGrid(_ok);
+        Click(Center(button("Cursor")));
+        Assert.True(_window.HasPopups);
+
+        _window.HandleKeyDown(Key.Down);
+        _window.HandleKeyDown(Key.Down);
+        _window.HandleKeyDown(Key.Enter);
+
+        Assert.False(_window.HasPopups);
+        Assert.Contains("Cursor", _ok.SetProperties);
+        Assert.NotEqual(CursorShape.Default, _ok.Control.Cursor);
+    }
+
+    [Fact]
+    public void ColorRow_PicksANamedColor()
+    {
+        var (_, button) = ShowGrid(_ok);
+        var color = button("TextColor");
+        Click(Center(color));
+
+        var size = new ColorEditor(Color.Red, _ => {}).Size;
+        var picker = Vector2.Min(color.AbsolutePosition + new Vector2(color.Size.X - size.X, color.Size.Y), _window.Size - size);
+        Click(picker + new Vector2(4 + 18 * 3 + 9, 4 + 18 * 5 + 9));
+
+        Assert.False(_window.HasPopups);
+        var picked = ((Button)_ok.Control).TextColor;
+        Assert.True(picked.IsNamedColor);
+        Assert.Contains($"TextColor=\"{picked.Name}\"", LayoutWriter.Write(_canvas.Document!));
+    }
+
+    [Fact]
+    public void Reset_TakesThePropertyOutOfTheLayout_AndKeepsTheSelection()
+    {
+        _canvas.Registry = _registry;
+        _canvas.Selected = _ok;
+        _canvas.SetProperty(_ok, _ok.Type.FindProperty("TextColor")!, Color.Red);
+        _canvas.SetBinding(_ok, "Enabled", "{Binding CanSave}");
+        var (grid, _) = ShowGrid(_ok);
+
+        // the reset button is right before the name, only shown for what the layout sets
+        Button Reset(string name)
+        {
+            var children = grid.Children.ToList();
+            return Assert.IsType<Button>(children[children.FindIndex(c => c is Label { Text: var text } && text == name) - 1]);
+        }
+
+        Assert.False(Reset("BackgroundColor").IsVisible);
+        Click(Center(Reset("TextColor")));
+
+        var node = _canvas.Selected!;
+        Assert.Equal("ok", node.Name);
+        Assert.DoesNotContain("TextColor", LayoutWriter.Write(_canvas.Document!));
+        Frame();
+        Assert.NotEqual(Color.Red, ((Button)node.Control).TextColor);
+
+        _canvas.Reset(node, "Enabled");
+        Assert.DoesNotContain("Enabled", LayoutWriter.Write(_canvas.Document!));
+    }
+
+    [Fact]
+    public void ResettingDock_GivesBackTheBoundsFromBeforeDocking()
+    {
+        _canvas.Registry = _registry;
+        _canvas.SetProperty(_ok, _ok.Type.FindProperty("Dock")!, DockStyle.Top);
+        Frame();
+
+        _canvas.Reset(_ok, "Dock");
+        Assert.Equal((new Vector2(10, 10), new Vector2(100, 30)), (_canvas.Selected!.Control.Position, _canvas.Selected.Control.Size));
     }
 
     [Fact]

@@ -87,6 +87,7 @@ public partial class MainWindow
         view.Items.AddRange([
             Item("Modo &táctil", () => status.Text = (TouchMode = !TouchMode) ? "Modo táctil: toca un campo de texto" : "Modo táctil desactivado"),
             Item("&Pantalla completa", () => FullScreen = !FullScreen, "F11"),
+            Item("Sin &bordes", () => Borderless = !Borderless),
             Item("&Escala 150 %", () => Scale = Scale == 1.5f ? SystemScale : 1.5f),
             new MenuItem("-"),
             Item("Pantalla de &cliente", OpenCustomerDisplay),

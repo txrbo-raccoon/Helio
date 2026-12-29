@@ -192,7 +192,9 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
         // zero position means "let SDL center it on the window's display"
         var native = new SdlWindow(window.Title, window.Size * SdlWindow.DisplayScale(window.Display),
-            window.Position == Vector2.Zero ? null : window.Position, display: window.Display);
+            window.Position == Vector2.Zero ? null : window.Position,
+            SDL_WindowFlags.SDL_WINDOW_RESIZABLE | (window.Borderless ? SDL_WindowFlags.SDL_WINDOW_BORDERLESS : 0),
+            window.Display);
         window.SystemScale = SdlWindow.DisplayScale(native.CurrentDisplay);
         native.Scale = window.Scale;
         native.PixelSize = window.Size * window.Scale;
@@ -224,6 +226,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                     window.Size = native.PixelSize / window.Scale;
                 else
                     native.PixelSize = window.Size * window.Scale;
+            native.Borderless = window.Borderless;
             }
 
             window.Draw(native.Context);

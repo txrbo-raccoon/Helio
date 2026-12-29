@@ -143,6 +143,11 @@ public class Window : Panel
     public bool FullScreen { get; set; }
 
     /// <summary>
+    /// Hides the native title bar and borders, so the user can't move the window; the app must offer its own way to close it
+    /// </summary>
+    public bool Borderless { get; set; }
+
+    /// <summary>
     /// Monitor the window opens on (0 = primary); an index past the last monitor uses the primary.
     /// Changing it while open moves the window there.
     /// </summary>
