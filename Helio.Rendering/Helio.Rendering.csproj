@@ -14,7 +14,8 @@
 
     <ItemGroup>
       <!-- NuGet copies runtimes/<rid>/native/* next to the consumer's binary -->
-      <None Include="runtimes\**\*" Exclude="runtimes\**\README.md" Pack="true" PackagePath="runtimes\" />
+      <!-- Helio.Android carries the Android ones -->
+      <None Include="runtimes\**\*" Exclude="runtimes\**\README.md;runtimes\android-*\**" Pack="true" PackagePath="runtimes\" />
       <None Include="licenses\*" Pack="true" PackagePath="licenses\" />
 
       <!-- ProjectReferences inside this repo don't get runtimes/, copy the host's natives directly -->

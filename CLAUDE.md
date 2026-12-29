@@ -136,7 +136,11 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - Orientation: SDL overrides the activity's, so set it with `[assembly: MetaData("SDL_ENV.SDL_IOS_ORIENTATIONS", Value = "LandscapeLeft LandscapeRight")]`.
 - The system keyboard follows the focused `TakesTextInput` control (`HelioRuntime.UpdateSystemKeyboard`); with `TouchMode`, Helio's own shows instead.
 - The `monodroid-assembly` "Could not load library 'SDL2.dll'" log lines are harmless: the runtime tries that name before `SdlLibraries`' resolver.
-- Left: `ThemeMode.System` reads as light, no safe-area insets, NativeAOT untested, no NuGet package.
+- **Safe area**: `HelioActivity` passes system bar and camera cutout insets to `HelioRuntime.SetSafeInsets`; windows fill what is left (dialogs center in it) and the rest shows the window's `BackgroundColor`, so apps do nothing. The bars' icons follow the top window's `IsDarkMode` (Android 11+, `shortcut:`).
+- `ThemeMode.System` follows Android's dark mode, also when it changes while the app is open (`SystemTheme.Detector`, `RefreshSystemTheme`).
+- **Package**: `make nuget-android ANDROID_HOME=<sdk>` packs `Helio.Android` (natives in its `.aar`; `Helio.Rendering`'s package leaves the Android ones out). An app only references it: the generator and layout targets come through `Helio.Core`. Verified with an outside app from a local feed.
+- **NativeAOT** (`PublishAot` in the app's csproj, `-p:AndroidNdkDirectory=<ndk>`) works, tried with a minimal app from the packages. It turns R8 on, which would strip SDL's Java classes: `proguard.txt` keeps them.
+- Left: several fingers, Back tested on Android 16 only, custom fonts must be set through `SdlRenderContext.FontPath`, not published to nuget.org.
 
 ### Layout XML (`*.helio.xml`)
 ```xml

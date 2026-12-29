@@ -38,7 +38,7 @@ CMAKE_FLAGS := -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(abspath $(SDL
                -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 # the policy minimum lets CMake 4 configure the vendored FreeType, which still asks for CMake < 3.5
 
-.PHONY: help build test run designer pos bench publish nuget sdl sdl-android sdl-clean clean
+.PHONY: help build test run designer pos bench publish nuget nuget-android sdl sdl-android sdl-clean clean
 
 help:
 	@echo "make build      	 build the solution ($(CONFIG))"
@@ -49,6 +49,7 @@ help:
 	@echo "make bench      	 run the frame-time benchmark"
 	@echo "make publish    	 NativeAOT publish of the sample app for $(PUBLISH_RID) (RID=... to change)"
 	@echo "make nuget      	 pack every Helio package into $(NUGET_OUT)"
+	@echo "make nuget-android  pack Helio.Android next to them (needs the android workload; ANDROID_HOME=$(ANDROID_HOME))"
 	@echo "make sdl        	 clone SDL2 $(SDL_VERSION), SDL2_ttf $(TTF_VERSION) and SDL2_image $(IMAGE_VERSION), build them and copy them to $(NATIVE_DIR)"
 	@echo "make sdl-android 	 build the same libraries for Android (ANDROID_ABI=$(ANDROID_ABI)) with the NDK in ANDROID_NDK_HOME"
 	@echo "make sdl-clean  	 delete the SDL sources and build ($(SDL_BUILD))"
@@ -81,6 +82,10 @@ nuget:
 	rm -f $(NUGET_OUT)/Helio.*.nupkg
 	dotnet pack Helio.sln -c Release -o $(NUGET_OUT)
 	@echo "Packages in $(NUGET_OUT). Bump <Version> in Directory.Build.props before re-publishing: NuGet caches each version."
+
+nuget-android:
+	rm -f $(NUGET_OUT)/Helio.Android.*.nupkg
+	dotnet pack Helio.Android -c Release -p:AndroidSdkDirectory=$(ANDROID_HOME) -o $(NUGET_OUT)
 
 sdl: $(SDL_BUILD)/src/SDL $(SDL_BUILD)/src/SDL_ttf $(SDL_BUILD)/src/SDL_image
 	cmake -S $(SDL_BUILD)/src/SDL -B $(SDL_BUILD)/build-sdl $(CMAKE_FLAGS) -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF

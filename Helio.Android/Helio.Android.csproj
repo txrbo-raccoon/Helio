@@ -14,16 +14,19 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" />
+      <!-- apps that only reference this package also get Helio.Core's layout generator and targets -->
+      <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" PrivateAssets="none" />
     </ItemGroup>
 
     <ItemGroup>
       <!-- SDL's own Java side, unmodified and from the same release as the native libraries; Metadata.xml binds only its activity to C# -->
       <AndroidJavaSource Update="java\**\*.java" Bind="true" />
       <TransformFile Include="Metadata.xml" />
+      <ProguardConfiguration Include="proguard.txt" />
       <!-- built by `make sdl-android` -->
       <AndroidNativeLibrary Include="..\Helio.Rendering\runtimes\android-arm64\native\*.so" Abi="arm64-v8a" />
       <AndroidNativeLibrary Include="..\Helio.Rendering\runtimes\android-x64\native\*.so" Abi="x86_64" />
+      <None Include="..\Helio.Rendering\licenses\*" Pack="true" PackagePath="licenses\" Visible="false" />
     </ItemGroup>
 
 </Project>

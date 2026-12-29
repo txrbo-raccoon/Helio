@@ -1,0 +1,2 @@
+# called from native code only, so R8 (on with NativeAOT) would remove it
+-keep class org.libsdl.app.** { *; }
