@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <!-- experiment: the Balloon designer served to browsers, its sources unchanged -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>Helio.Balloon</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Web\Helio.Web.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="..\..\Application\Helio.Balloon\*.cs" Exclude="..\..\Application\Helio.Balloon\Program.cs" LinkBase="Balloon" />
+      <AdditionalFiles Include="..\..\Application\Helio.Balloon\*.helio.xml" />
+    </ItemGroup>
+
+</Project>

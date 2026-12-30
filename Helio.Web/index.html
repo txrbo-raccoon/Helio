@@ -17,10 +17,14 @@
 <script>
 // Thin client: paints the server's drawing commands and sends input back. All app logic runs on the server.
 const cv = document.getElementById('c'), g = cv.getContext('2d'), banner = document.getElementById("status");
-const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+// a popup opened for one of the app's windows joins the session of the tab that opened it
+const params = new URLSearchParams(location.search), popup = params.has('s');
+let session = params.get('s');
+const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'
+  + (popup ? `?s=${encodeURIComponent(session)}&w=${encodeURIComponent(params.get('w'))}` : ''));
 const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
 const colors = new Map(), images = new Map();
-let last = null;
+let last = null, depth = 0, skipPop = false;
 
 function color(c) {
   let s = colors.get(c);
@@ -58,6 +62,10 @@ function draw(frame) {
       case 'i': { const img = image(c[1]); if (img.complete && img.naturalWidth) g.drawImage(img, x + c[2], y + c[3], c[4], c[5]); break; }
     }
   }
+  // a refused close or a popup closed by Back leaves more windows than entries: push them again
+  while (depth < frame.n - 1) { history.pushState(null, ''); depth++; }
+  // windows the app closed itself: drop their entries, ignoring the popstate that causes
+  if (depth > frame.n - 1) { skipPop = true; history.go(frame.n - 1 - depth); depth = frame.n - 1; }
   cv.style.cursor = frame.cursor;
   document.title = frame.title;
 }
@@ -79,10 +87,21 @@ ws.onmessage = e => {
   const m = JSON.parse(e.data);
   if (m.k === 'frame') { last = m; draw(m); }
   else if (m.k === 'clip') navigator.clipboard?.writeText(m.text).catch(() => {});
-  else if (m.k === 'end') showStatus('La aplicación se ha cerrado');
+  else if (m.k === 'session') session = m.id;
+  else if (m.k === 'open') {
+    const win = open(`./?s=${session}&w=${m.id}`, `helio-${session}-${m.id}`, `popup,width=${Math.round(m.w)},height=${Math.round(m.h)}`);
+    // blocked: the server stacks that window in this tab instead
+    if (!win) send(['inline', m.id]);
+  }
+  else if (m.k === 'end') popup ? close() : showStatus('La aplicación se ha cerrado');
 };
 ws.onclose = () => banner.style.display === 'grid' || showStatus('Desconectado del servidor');
 addEventListener('resize', resize);
+addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  depth--;
+  send(['back']);
+});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', resize);
 document.fonts.load('14px helio').then(() => last && draw(last));
 

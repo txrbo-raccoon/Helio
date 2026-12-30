@@ -37,8 +37,14 @@ public static class HelioWeb
                 return;
             }
 
-            using var socket = await context.WebSockets.AcceptWebSocketAsync();
-            await new WebSession(socket).RunAsync(createWindow, context.RequestAborted);
+            // consecutive frames are nearly identical, so deflate with a shared window shrinks one from ~18 KB to ~200 bytes;
+            // "dangerous" because size can leak secrets shown next to attacker-chosen text (BREACH), which matters only for such apps
+            using var socket = await context.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext { DangerousEnableCompression = true });
+            // a popup joins the session of the tab that opened it; anything else starts a session
+            if (context.Request.Query["s"] is [{ } session] && int.TryParse(context.Request.Query["w"], out int view))
+                await WebSession.AttachAsync(session, view, socket, context.RequestAborted);
+            else
+                await WebSession.RunAsync(socket, createWindow, context.RequestAborted);
         });
 
         return app;

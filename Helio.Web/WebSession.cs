@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Net.WebSockets;
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Helio.Controls;
 using Helio.Rendering;
@@ -11,10 +12,11 @@ using Helio.Rendering;
 namespace Helio.Web;
 
 /// <summary>
-/// One browser tab: its own UI thread runs the app's windows like <c>HelioRuntime</c> does, stacked in one canvas
-/// the way Android's single native window stacks them, and sends each frame as drawing commands
+/// One user: its own UI thread runs the app's windows like <c>HelioRuntime</c> does. The first window fills the main tab,
+/// every other non-modal window gets a browser popup of its own (<see cref="WebView"/>), and modal dialogs are centered
+/// over their owner's view. Each frame goes out as drawing commands.
 /// </summary>
-internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
+internal sealed class WebSession : IWindowHost, IClipboard
 {
     private sealed class Measurer : ITextMeasurer
     {
@@ -22,99 +24,98 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
     }
 
     private static readonly Measurer TextMeasurer = new();
+    private static readonly ConcurrentDictionary<string, WebSession> Sessions = new();
 
+    // the popups' key to join this session, so it must not be guessable
+    private readonly string _id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
     private readonly BlockingCollection<Action> _queue = new();
-    private readonly List<Window> _windows = [];
-    private readonly Dictionary<Window, (Vector2 Declared, Vector2 Offset)> _placement = [];
-    private Vector2 _viewport = new(1024, 768);
-    private bool _dark;
+
+    // everything below belongs to the UI thread
+    private readonly List<WebView> _views = [];
+    private readonly Dictionary<Window, (WebView View, Vector2 Declared, Vector2 Offset)> _placement = [];
+    private int _nextView;
+    private WebView? _input;
     private bool _stopping;
     private string _clipboard = "";
 
-    // frames are coalesced: a slow connection gets the newest one, never a backlog
-    private byte[]? _frame;
-    private readonly ConcurrentQueue<byte[]> _messages = new();
-    private readonly SemaphoreSlim _outgoing = new(0);
-
-    public async Task RunAsync(Func<Window> createWindow, CancellationToken aborted)
+    /// <summary>
+    /// A new main tab: starts a session showing <paramref name="createWindow"/>'s window and serves it until the tab goes away
+    /// </summary>
+    public static async Task RunAsync(WebSocket socket, Func<Window> createWindow, CancellationToken aborted)
     {
-        var ui = new Thread(() => Loop(createWindow)) { IsBackground = true, Name = "Helio web session" };
+        var session = new WebSession();
+        var main = new WebView(0) { Socket = socket };
+        Sessions[session._id] = session;
+        var ui = new Thread(() => session.Loop(() =>
+        {
+            session._views.Add(main);
+            main.Post(WebView.Message("session", json => json.WriteString("id", session._id)));
+            session.Open(createWindow());
+        })) { IsBackground = true, Name = "Helio web session" };
         ui.Start();
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-        var sender = SendLoop(stop.Token);
 
+        await main.Serve(message => session.Post(() => session.Handle(main, message)), aborted);
+
+        session.Post(() => session._stopping = true);
+        ui.Join();
+        Sessions.TryRemove(session._id, out _);
+    }
+
+    /// <summary>
+    /// A popup the session asked the main tab to open: connects it to its window
+    /// </summary>
+    public static async Task AttachAsync(string sessionId, int viewId, WebSocket socket, CancellationToken aborted)
+    {
+        if (!Sessions.TryGetValue(sessionId, out var session))
+            return;
+
+        var found = new TaskCompletionSource<WebView?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Post(() =>
+        {
+            var view = session._views.Find(x => x.Id == viewId && x.Socket is null);
+            if (view is not null)
+                view.Socket = socket;
+            found.SetResult(view);
+        });
+
+        WebView? attached;
         try
         {
-            await ReceiveLoop(stop.Token);
+            // the session may have ended meanwhile, and then nobody answers
+            attached = await found.Task.WaitAsync(TimeSpan.FromSeconds(10), aborted);
         }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException)
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
+            return;
         }
 
-        _queue.Add(() => _stopping = true);
-        ui.Join();
-        await stop.CancelAsync();
-        try { await sender; } catch (OperationCanceledException) { }
+        if (attached is null)
+            return;
+
+        await attached.Serve(message => session.Post(() => session.Handle(attached, message)), aborted);
+        session.Post(() => session.Detached(attached));
     }
 
-    private async Task ReceiveLoop(CancellationToken token)
+    private void Post(Action action)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        while (socket.State == WebSocketState.Open)
+        try
         {
-            var result = await socket.ReceiveAsync(buffer.GetMemory(4096), token);
-            if (result.MessageType == WebSocketMessageType.Close)
-                return;
-
-            buffer.Advance(result.Count);
-            if (!result.EndOfMessage)
-                continue;
-
-            // the document keeps pointing at its bytes, and the buffer is reused
-            var message = JsonDocument.Parse(buffer.WrittenMemory.ToArray());
-            buffer.Clear();
-            _queue.Add(() =>
-            {
-                using (message)
-                    Handle(message.RootElement);
-            });
+            _queue.Add(action);
         }
-    }
-
-    private async Task SendLoop(CancellationToken token)
-    {
-        while (true)
+        catch (InvalidOperationException)
         {
-            await _outgoing.WaitAsync(token);
-            while (_messages.TryDequeue(out var message))
-                await socket.SendAsync(message, WebSocketMessageType.Text, true, token);
-
-            if (Interlocked.Exchange(ref _frame, null) is { } frame)
-                await socket.SendAsync(frame, WebSocketMessageType.Text, true, token);
-
-            // the client said goodbye-worthy things already: the app closed its last window
-            if (_stopping && _messages.IsEmpty && socket.State == WebSocketState.Open)
-            {
-                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "closed", token);
-                return;
-            }
+            // the session ended
         }
     }
 
-    private void Post(byte[] message)
+    private void Loop(Action start)
     {
-        _messages.Enqueue(message);
-        _outgoing.Release();
-    }
-
-    private void Loop(Func<Window> createWindow)
-    {
-        Guard(() => Open(createWindow()));
+        Guard(start);
         var clock = Stopwatch.StartNew();
 
         while (!_stopping)
         {
-            bool busy = _windows.Any(x => x.IsAnimating || x.IsInvalidated);
+            bool busy = _placement.Keys.Any(x => x.IsAnimating || x.IsInvalidated);
             bool changed = false;
             if (_queue.TryTake(out var action, busy ? 16 : 500))
             {
@@ -125,30 +126,39 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
 
             float elapsed = (float)clock.Elapsed.TotalSeconds;
             clock.Restart();
-            foreach (var window in _windows.ToArray())
+            foreach (var window in _placement.Keys.ToArray())
                 Guard(() => window.Update(elapsed));
 
-            if (!_stopping && _windows.Count > 0 && (changed || _windows.Any(x => x.IsAnimating || x.IsInvalidated)))
-                Guard(Render);
+            // shortcut: any change redraws every view, not only the one it was for; track per view if sessions with many popups get slow
+            if (!_stopping && (changed || _placement.Keys.Any(x => x.IsAnimating || x.IsInvalidated)))
+            {
+                foreach (var view in _views.Where(x => x.Socket is not null && x.Windows.Count > 0))
+                    Guard(() => Render(view));
+            }
         }
 
-        // the tab went away: nobody can answer Closing any more, so windows close without asking
-        foreach (var window in _windows.ToArray())
+        _queue.CompleteAdding();
+        // the main tab went away: nobody can answer Closing any more, so windows close without asking, and popups with them
+        foreach (var view in _views.ToArray())
+            view.End();
+        foreach (var window in _placement.Keys.ToArray())
             Guard(() => CloseWindow(window));
     }
 
-    private void Render()
+    private void Render(WebView view)
     {
-        foreach (var window in _windows)
+        foreach (var window in view.Windows)
             window.IsInvalidated = false;
 
         var buffer = new ArrayBufferWriter<byte>();
         using (var json = new Utf8JsonWriter(buffer))
         {
-            var top = _windows[^1];
+            var top = view.Windows[^1];
             json.WriteStartObject();
             json.WriteString("k", "frame");
-            json.WriteString("title", _windows[0].Title);
+            json.WriteString("title", view.Windows[0].Title);
+            // the client keeps one history entry per window above the first, so the browser's Back closes them
+            json.WriteNumber("n", view.Windows.Count);
             json.WriteString("cursor", top.CurrentCursor switch
             {
                 CursorShape.IBeam => "text",
@@ -164,15 +174,15 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
             json.WriteStartArray("d");
             var ctx = new CommandContext(json);
 
-            // windows under the last one that fills the canvas are hidden
-            int first = Math.Max(0, _windows.FindLastIndex(x => !x.IsModal));
-            for (int i = first; i < _windows.Count; i++)
+            // windows under the last one that fills the view are hidden
+            int first = Math.Max(0, view.Windows.FindLastIndex(x => !x.IsModal));
+            for (int i = first; i < view.Windows.Count; i++)
             {
-                var window = _windows[i];
+                var window = view.Windows[i];
                 if (i > 0 && window.IsModal)
                 {
                     ctx.Origin(Vector2.Zero);
-                    ctx.FillRect(Vector2.Zero, _viewport, Color.FromArgb(110, 0, 0, 0));
+                    ctx.FillRect(Vector2.Zero, view.Viewport, Color.FromArgb(110, 0, 0, 0));
                 }
 
                 ctx.Origin(_placement[window].Offset);
@@ -183,13 +193,31 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
             json.WriteEndObject();
         }
 
-        Interlocked.Exchange(ref _frame, buffer.WrittenSpan.ToArray());
-        _outgoing.Release();
+        view.SetFrame(buffer.WrittenSpan.ToArray());
     }
 
-    private void Handle(JsonElement message)
+    private void Handle(WebView view, JsonDocument document)
     {
-        var top = _windows.LastOrDefault();
+        using (document)
+        {
+            if (!_views.Contains(view))
+                return;
+
+            _input = view;
+            try
+            {
+                Dispatch(view, document.RootElement);
+            }
+            finally
+            {
+                _input = null;
+            }
+        }
+    }
+
+    private void Dispatch(WebView view, JsonElement message)
+    {
+        var top = view.Windows.LastOrDefault();
         float F(int i) => message[i].GetSingle();
         Vector2 Point() => new Vector2(F(1), F(2)) - (top is null ? Vector2.Zero : _placement[top].Offset);
         KeyModifiers Mods(int i) => (KeyModifiers)message[i].GetInt32();
@@ -198,9 +226,14 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
         switch (message[0].GetString())
         {
             case "r":
-                _viewport = Vector2.Max(new Vector2(F(1), F(2)), Vector2.One);
-                _dark = message[3].GetBoolean();
-                _windows.ForEach(Arrange);
+                view.Viewport = Vector2.Max(new Vector2(F(1), F(2)), Vector2.One);
+                view.Dark = message[3].GetBoolean();
+                view.Windows.ForEach(Arrange);
+                return;
+
+            // the browser blocked the popup: its windows are stacked in this view instead, and Back closes them
+            case "inline" when _views.Find(x => x.Id == message[1].GetInt32() && x.Socket is null) is { } blocked:
+                MoveWindows(blocked, view);
                 return;
         }
 
@@ -220,6 +253,13 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
             case "k" when Enum.TryParse(message[1].GetString(), out Key key):
                 top.HandleKeyDown(key, Mods(2));
                 break;
+            // the browser's Back, like Android's: the top popup, else the top window (its Closing can refuse); the first stays
+            case "back" when top.HasPopups:
+                top.HandleKeyDown(Key.Escape);
+                break;
+            case "back" when view.Windows.Count > 1:
+                Close(top);
+                break;
             // the browser only hands over the clipboard in a paste event, so Ctrl+V arrives with its text
             case "p":
                 _clipboard = message[1].GetString() ?? "";
@@ -234,17 +274,40 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
         set
         {
             _clipboard = value;
-            Post(Message("clip", value));
+            (_input ?? _views.FirstOrDefault())?.Post(WebView.Message("clip", json => json.WriteString("text", value)));
         }
     }
 
     public void Open(Window window)
     {
-        if (_windows.Contains(window))
+        if (_placement.ContainsKey(window))
             return;
 
-        _windows.Add(window);
-        _placement[window] = (window.Size, Vector2.Zero);
+        var opener = _input ?? _views[0];
+        WebView view;
+        if (_placement.Count == 0)
+        {
+            view = _views[0];
+        }
+        else if (window.IsModal)
+        {
+            view = window.Owner is { } owner && _placement.TryGetValue(owner, out var place) ? place.View : opener;
+        }
+        else
+        {
+            // the tab that asked opens the popup; the click that got here still counts as a user gesture, so popup blockers let it through
+            view = new WebView(++_nextView) { Viewport = window.Size, Dark = opener.Dark };
+            _views.Add(view);
+            opener.Post(WebView.Message("open", json =>
+            {
+                json.WriteNumber("id", view.Id);
+                json.WriteNumber("w", window.Size.X);
+                json.WriteNumber("h", window.Size.Y);
+            }));
+        }
+
+        view.Windows.Add(window);
+        _placement[window] = (view, window.Size, Vector2.Zero);
         Arrange(window);
         window.Host = this;
         window.Clipboard = this;
@@ -253,26 +316,52 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
         window.OnCreate();
     }
 
-    // shortcut: ignores the window's Display, FullScreen and Scale (the browser zoom scales instead), until kiosk use needs them
+    // shortcut: ignores the window's Position, Display, FullScreen and Scale (the browser zoom scales instead), until kiosk use needs them
     private void Arrange(Window window)
     {
-        var declared = _placement[window].Declared;
-        window.SystemPrefersDark = _dark;
-        window.Size = window.IsModal && window != _windows[0] ? Vector2.Min(declared, _viewport) : _viewport;
-        var offset = (_viewport - window.Size) / 2;
-        _placement[window] = (declared, new Vector2(MathF.Round(offset.X), MathF.Round(offset.Y)));
+        var (view, declared, _) = _placement[window];
+        window.SystemPrefersDark = view.Dark;
+        window.Size = window.IsModal && window != view.Windows[0] ? Vector2.Min(declared, view.Viewport) : view.Viewport;
+        var offset = (view.Viewport - window.Size) / 2;
+        _placement[window] = (view, declared, new Vector2(MathF.Round(offset.X), MathF.Round(offset.Y)));
+    }
+
+    private void MoveWindows(WebView from, WebView to)
+    {
+        foreach (var window in from.Windows)
+        {
+            to.Windows.Add(window);
+            _placement[window] = _placement[window] with { View = to };
+            Arrange(window);
+        }
+
+        from.Windows.Clear();
+        _views.Remove(from);
+        from.End();
+    }
+
+    // the user closed a popup window: its window is asked; if it refuses, it comes back inside the main tab so the user sees why
+    private void Detached(WebView view)
+    {
+        view.Socket = null;
+        if (!_views.Contains(view) || view.Windows.Count == 0)
+            return;
+
+        Close(view.Windows[0]);
+        if (_views.Contains(view))
+            MoveWindows(view, _views[0]);
     }
 
     public void Close(Window window)
     {
-        if (_windows.Contains(window) && ConfirmTree(window))
+        if (_placement.ContainsKey(window) && ConfirmTree(window))
             CloseWindow(window);
     }
 
     // the window and every window it owns, deepest first, must agree; one refusal keeps them all open
     private bool ConfirmTree(Window window)
     {
-        foreach (var owned in _windows.Where(x => x.Owner == window).ToArray())
+        foreach (var owned in _placement.Keys.Where(x => x.Owner == window).ToArray())
         {
             if (!ConfirmTree(owned))
                 return false;
@@ -283,40 +372,34 @@ internal sealed class WebSession(WebSocket socket) : IWindowHost, IClipboard
 
     private void CloseWindow(Window window)
     {
-        if (!_windows.Contains(window))
+        if (!_placement.Remove(window, out var place))
             return;
 
-        foreach (var owned in _windows.Where(x => x.Owner == window).ToArray())
+        // owned windows go first; Close already asked them
+        foreach (var owned in _placement.Keys.Where(x => x.Owner == window).ToArray())
             CloseWindow(owned);
 
-        _windows.Remove(window);
-        _placement.Remove(window);
+        var view = place.View;
+        view.Windows.Remove(window);
         window.OnDestroy();
         window.TextMeasurer = null;
         window.Host = null;
         window.Clipboard = new MemoryClipboard();
         window.RaiseClosed();
 
-        if (_windows.Count == 0 && !_stopping)
+        if (view.Windows.Count == 0)
         {
-            Post(Message("end"));
+            // a popup closes itself; the main tab says the app ended
+            _views.Remove(view);
+            view.End();
+        }
+
+        if (_placement.Count == 0)
+        {
+            foreach (var other in _views)
+                other.End();
             _stopping = true;
         }
-    }
-
-    private static byte[] Message(string kind, string? text = null)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var json = new Utf8JsonWriter(buffer))
-        {
-            json.WriteStartObject();
-            json.WriteString("k", kind);
-            if (text is not null)
-                json.WriteString("text", text);
-            json.WriteEndObject();
-        }
-
-        return buffer.WrittenSpan.ToArray();
     }
 
     private static void Guard(Action action)
