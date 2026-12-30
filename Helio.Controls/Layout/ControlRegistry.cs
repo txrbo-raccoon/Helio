@@ -336,6 +336,7 @@ public sealed class ControlRegistry
             .Event("ExpandedChanged");
 
         registry.Register(() => new TabControl())
+            .Property("TabPlacement", c => c.TabPlacement, (c, v) => c.TabPlacement = v)
             .Property("SelectedIndex", c => c.SelectedIndex, (c, v) => c.SelectedIndex = v)
             .Property("FontSize", c => c.FontSize, (c, v) => c.FontSize = v)
             .Property("TextColor", c => c.TextColor, (c, v) => c.TextColor = v)
@@ -345,7 +346,8 @@ public sealed class ControlRegistry
             .Event("SelectedIndexChanged");
 
         registry.Register(() => new TabPage())
-            .Property("Text", c => c.Text, (c, v) => c.Text = v);
+            .Property("Text", c => c.Text, (c, v) => c.Text = v)
+            .Property("Image", c => c.Image, (c, v) => c.Image = v);
 
         registry.Register(() => new Splitter())
             .Property("MinSize", c => c.MinSize, (c, v) => c.MinSize = v)

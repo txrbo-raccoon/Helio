@@ -147,6 +147,71 @@ public class NewControlTests
     }
 
     [Fact]
+    public void Tabs_ThatDontFit_ScrollWithArrowsAndWheel_AndKeepTheSelectedOneInView()
+    {
+        // four tabs of 4 * 8 + 24 = 56 in 150: 102 for tabs, then two 24 px arrows
+        var tabs = new TabControl { Size = new(150, 100) };
+        for (int i = 0; i < 4; i++)
+            tabs.Add(new TabPage { Text = $"Tab{i}" });
+        _window.Add(tabs);
+        _window.PerformLayout();
+
+        Assert.Equal(0, tabs.TabAt(new(10, 10)));
+        Assert.Equal(-1, tabs.TabAt(new(110, 10)));
+
+        // the right arrow scrolls without selecting: 0.8 * 102 = 81.6
+        Click(new(140, 10));
+        _window.PerformLayout();
+        Assert.Equal(0, tabs.SelectedIndex);
+        Assert.Equal(1, tabs.TabAt(new(10, 10)));
+
+        _window.HandleMouseMove(new(10, 10));
+        _window.HandleMouseWheel(new(0, 10));
+        _window.PerformLayout();
+        Assert.Equal(0, tabs.TabAt(new(10, 10)));
+
+        tabs.SelectedIndex = 3;
+        _window.PerformLayout();
+        Assert.Equal(3, tabs.TabAt(new(100, 10)));
+    }
+
+    [Fact]
+    public void BottomTabs_ShareTheWidth_UnderThePage()
+    {
+        var tabs = new TabControl { Size = new(300, 200), TabPlacement = TabPlacement.Bottom };
+        tabs.Add(new TabPage { Text = "One" });
+        tabs.Add(new TabPage { Text = "Two" });
+        _window.Add(tabs);
+        _window.PerformLayout();
+
+        Assert.Equal(new Vector2(300, 144), tabs.SelectedPage!.Size);
+        Click(new(160, 10));
+        Assert.Equal(0, tabs.SelectedIndex);
+        Click(new(160, 190));
+        Assert.Equal(1, tabs.SelectedIndex);
+    }
+
+    [Fact]
+    public void Toast_ShowsAndGoesAwayByItself()
+    {
+        _window.ShowToast("Saved", seconds: 2);
+        _window.Draw(_ctx);
+        Assert.Contains(_ctx.Texts, x => x.Text == "Saved");
+
+        _window.Update(1);
+        Assert.True(HasToast());
+        _window.Update(1.5f);
+        Assert.False(HasToast());
+
+        bool HasToast()
+        {
+            _ctx.Texts.Clear();
+            _window.Draw(_ctx);
+            return _ctx.Texts.Any(x => x.Text == "Saved");
+        }
+    }
+
+    [Fact]
     public void TabPage_KeepsItsChildrenWhereDeclared_OnItsFirstSize()
     {
         var page = new TabPage();

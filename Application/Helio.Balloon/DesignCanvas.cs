@@ -326,7 +326,7 @@ public class DesignCanvas : ScrollPanel
         Selected = Pick(position);
 
         // a click on a tab header switches pages; it's design-time view state, not saved
-        if (_selected?.Control is TabControl tabControl && tabControl.TabAt(position) is >= 0 and var tab)
+        if (_selected?.Control is TabControl tabControl && !tabControl.ScrollTabsAt(position) && tabControl.TabAt(position) is >= 0 and var tab)
             tabControl.SelectedIndex = tab;
 
         // dragging a split container's bar changes SplitterDistance, which is saved

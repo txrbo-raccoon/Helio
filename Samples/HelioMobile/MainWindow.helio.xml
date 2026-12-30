@@ -1,9 +1,24 @@
 <Window xmlns="urn:helio:ui" xmlns:x="urn:helio:x" x:Class="HelioMobile.MainWindow" Title="Helio" Size="360,640" ThemeMode="System"
         StylesheetFiles="Styles.css">
-    <Label Text="{Loc Title}" Position="16,24" FontSize="22" />
-    <ImageView Source="img/logo.png" Position="264,16" Size="80,40" Anchor="Top,Right" />
-    <TextBox x:Name="input" Position="16,64" Size="328,44" PlaceholderText="{Loc Placeholder}" Anchor="Top,Left,Right" />
-    <Button Text="{Loc Add}" StyleClass="primary" Position="16,120" Size="328,48" Anchor="Top,Left,Right" Click="OnAdd" />
-    <CheckBox x:Name="helioKeyboard" Text="{Loc Keyboard}" Position="16,184" CheckedChanged="OnKeyboardChanged" />
-    <ListBox x:Name="list" Position="16,220" Size="328,404" Anchor="All" />
+    <Panel Dock="Top" Size="360,56">
+        <Label Text="{Loc Title}" Position="16,16" FontSize="22" />
+        <ImageView Source="img/logo.png" Position="264,8" Size="80,40" Anchor="Top,Right" />
+    </Panel>
+    <!-- docked content: a page's first size isn't a resize, so anchors wouldn't stretch to the phone's width -->
+    <TabControl Dock="Fill" TabPlacement="Bottom">
+        <TabPage Text="{Loc List}" Image="img/list.png">
+            <TextBox x:Name="input" Dock="Top" Size="328,44" Margin="8" PlaceholderText="{Loc Placeholder}" />
+            <Button Text="{Loc Add}" StyleClass="primary" Dock="Top" Size="328,48" Margin="8" Click="OnAdd" />
+            <ListBox x:Name="list" Dock="Fill" Margin="8" />
+        </TabPage>
+        <TabPage Text="{Loc More}" Image="img/more.png">
+            <Expander Text="{Loc Settings}" Dock="Top" Size="328,120" Margin="8">
+                <ToggleSwitch x:Name="helioKeyboard" Text="{Loc Keyboard}" Position="12,16" CheckedChanged="OnKeyboardChanged" />
+            </Expander>
+            <Expander Text="{Loc Loading}" Dock="Top" Size="328,130" Margin="8">
+                <Throbber Position="12,16" Size="48,48" />
+                <ProgressBar Indeterminate="true" Position="76,31" Size="236,18" Anchor="Top,Left,Right" />
+            </Expander>
+        </TabPage>
+    </TabControl>
 </Window>

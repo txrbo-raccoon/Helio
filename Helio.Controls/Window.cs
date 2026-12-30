@@ -445,6 +445,7 @@ public class Window : Panel
         _popupLayer.Draw(ctx);
         DrawErrorHint(ctx);
         DrawToolTip(ctx);
+        DrawToast(ctx);
         DrawOverlay?.Invoke(ctx);
     }
 
@@ -452,6 +453,35 @@ public class Window : Panel
     /// Raised at the end of every frame, so tools such as Helio.Diagnostics can draw over everything
     /// </summary>
     public event Action<IRenderContext>? DrawOverlay;
+
+    private string? _toast;
+    private float _toastLeft;
+
+    /// <summary>
+    /// Shows a short message near the bottom that goes away by itself and takes no input; a new one replaces it. '\n' breaks lines.
+    /// </summary>
+    // shortcut: the runtime's idle wait can end it half a second early or late, and long lines aren't wrapped
+    public void ShowToast(string text, float seconds = 3)
+    {
+        (_toast, _toastLeft) = (text, seconds);
+        Invalidate();
+    }
+
+    private void DrawToast(IRenderContext ctx)
+    {
+        if (_toast is null)
+            return;
+
+        const float padding = 12;
+        // clear of a bottom tab bar
+        const float bottom = 72;
+        int fontSize = Styled("ToastFontSize", 14);
+        var text = TextBlock.Measure(ctx, _toast, fontSize);
+        var size = text + new Vector2(2 * padding);
+        var pos = Vector2.Max(new Vector2((Size.X - size.X) / 2, Size.Y - bottom - size.Y), Vector2.Zero);
+        ctx.FillRect(pos, size, Styled("ToastColor", System.Drawing.Color.Black));
+        TextBlock.Draw(ctx, _toast, pos + new Vector2(padding), text.X, fontSize, Styled("ToastTextColor", System.Drawing.Color.White), TextAlign.Center);
+    }
 
     private const float HintPadding = 4;
     private const int HintFontSize = 12;
@@ -886,6 +916,12 @@ public class Window : Panel
         if (ToolTipPending && (_hoverTime += seconds) >= ToolTipDelay)
         {
             _toolTipFor = _hovered;
+            Invalidate();
+        }
+
+        if (_toast is not null && (_toastLeft -= seconds) <= 0)
+        {
+            _toast = null;
             Invalidate();
         }
 

@@ -244,6 +244,8 @@ public partial class MainWindow
     private void OnCellChanged(object? sender, DataGridCellEventArgs e) =>
         status.Text = $"{((Product)e.Item).Name}: {e.Column.Header} = {e.Column.FormatValue(e.Column.Value!(e.Item))}";
 
+    private void OnToast(object? sender, EventArgs e) => ShowToast("Guardado");
+
     private void OnCopyAddress(object? sender, EventArgs e) => billing.CopyFrom(shipping);
 
     private void OnTabChanged(object? sender, EventArgs e) => status.Text = $"Pestaña: {tabs.SelectedPage?.Text}";

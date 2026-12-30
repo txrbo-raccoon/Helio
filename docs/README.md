@@ -305,6 +305,7 @@ window.ShowPopup(control, position, owner: button, closed: () => { });
 window.ShowPopup(dialog, position, modal: true);       // dims and blocks the rest of the window
 window.ShowContextMenu(items, position);
 MessageBox.Show(window, "Save changes?", "Editor", MessageBoxButtons.YesNoCancel, result => { });
+window.ShowToast("Saved");                             // goes away by itself, takes no input
 ```
 
 **How popups close:**
@@ -336,7 +337,7 @@ MessageBox.Show(window, "Save changes?", "Editor", MessageBoxButtons.YesNoCancel
 | `Chart` | `Kind` (`Bar`/`Line`), `Values`, `Labels`, `Title`, `Format`, `Culture` |
 | `GroupBox` | `Text` caption; children dock below it |
 | `Expander` | `Text` header that folds the panel, `Expanded`, `ExpandedChanged`; docked and flowing siblings close up |
-| `TabControl` / `TabPage` | pages as children, `SelectedIndex` |
+| `TabControl` / `TabPage` | pages as children, `SelectedIndex`; `TabPlacement="Bottom"` makes a phone navigation bar with each page's `Image` |
 | `MenuBar` / `MenuItem` | `Items`, `Text` (`-` is a separator), `Shortcut`, `Click` |
 
 `DataGrid` columns are `DataGridTextColumn`, `DataGridNumberColumn` (`Format`, `Culture`), `DataGridCheckColumn` and `DataGridComboColumn`. For a custom column, subclass `DataGridColumn` and override `DrawCell`, `CreateEditor`, `ReadEditor` and `Compare`. In code, bind a column with `column.Bind<TRow>(get, set)`.

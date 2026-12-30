@@ -178,7 +178,7 @@
                 <ProgressBar Indeterminate="true" Position="80,30" Size="440,18" Anchor="Top,Left,Right" />
             </Expander>
             <Expander Text="Avanzado (plegado)" Expanded="false" Dock="Top" Size="536,90" Margin="6">
-                <Label Text="Contenido oculto hasta desplegarlo" Position="12,16" />
+                <Button Text="Mostrar aviso" Position="12,14" Size="140,30" Click="OnToast" />
             </Expander>
         </TabPage>
     </TabControl>

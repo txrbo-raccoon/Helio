@@ -17,6 +17,7 @@ public partial class MainWindow : Helio.Controls.Window
             return;
 
         list.Items.Insert(0, input.Text);
+        ShowToast($"{Helio.Controls.Localization.Get("Added")}: {input.Text}");
         input.Text = "";
     }
 

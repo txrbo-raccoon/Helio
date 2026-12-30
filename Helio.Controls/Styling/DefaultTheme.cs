@@ -131,7 +131,7 @@ internal static class DefaultTheme
 
         GroupBox { color: var(--text); border-color: var(--border); }
 
-        TabControl { color: var(--text); tab-color: var(--control); selected-tab-color: var(--surface); border-color: var(--border); }
+        TabControl { color: var(--text); tab-color: var(--control); selected-tab-color: var(--surface); selected-tab-text-color: var(--accent); border-color: var(--border); }
         TabPage { background-color: var(--surface); }
 
         Splitter:hover, Splitter:pressed { background-color: var(--border); }
@@ -153,6 +153,7 @@ internal static class DefaultTheme
         }
 
         Window { tool-tip-color: var(--menu); tool-tip-border-color: var(--popup-border); tool-tip-text-color: var(--text); }
+        Window { toast-color: var(--text); toast-text-color: var(--background); }
 
         OnScreenKeyboard {
             background-color: var(--menu);
@@ -168,6 +169,7 @@ internal static class DefaultTheme
             ListControl { row-height: 40; }
             DataGrid { row-height: 40; header-height: 40; }
             Expander { header-height: 40; }
+            Window { toast-font-size: 18; }
         }
         """;
 }
