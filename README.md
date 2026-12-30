@@ -20,7 +20,7 @@ Helio gives you a WinForms-style control set (anchoring, docking, menus, data gr
 
 | Area | What you get |
 |---|---|
-| Controls | Label, Button, CheckBox, RadioButton, TextBox (selection, clipboard, multiline), NumericUpDown, MaskedTextBox, DatePicker, MonthCalendar, ComboBox, ListBox, TreeView, DataGrid, Slider, ProgressBar, ImageView, Chart, GroupBox, TabControl, MenuBar, context menus, tooltips |
+| Controls | Label, Button, CheckBox, RadioButton, TextBox (selection, clipboard, multiline), NumericUpDown, MaskedTextBox, DatePicker, MonthCalendar, ComboBox, ListBox, TreeView, DataGrid, Slider, ProgressBar, Throbber, ToggleSwitch, ImageView, Chart, GroupBox, Expander, TabControl, MenuBar, context menus, tooltips |
 | Layout | Absolute positions with anchoring, docking with splitters, `FlowPanel`, `GridPanel`, `ScrollPanel`, `Margin`/`Padding`, auto-sizing |
 | XML layouts | `*.helio.xml` files compiled to a partial class with `InitializeComponent()`, with diagnostics that point at the XML line |
 | Data binding | `{Binding Path}` compiled to typed code, `INotifyPropertyChanged`, two-way, `StringFormat`, converters, item templates, grid columns |

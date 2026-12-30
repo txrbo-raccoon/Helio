@@ -122,9 +122,9 @@ public class LayoutLoaderTests
         var root = LayoutLoader.Load(File.ReadAllText(Path.Combine(folder, "MainWindow.helio.xml")), registry).Root;
 
         var tabs = Assert.IsType<TabControl>(root.Children.Single(x => x.Name == "tabs").Control);
-        Assert.Equal(["Entradas", "Datos", "Imagen", "Docking", "Tabla", "Layouts", "Frames"], tabs.Pages.Select(p => p.Text));
+        Assert.Equal(["Entradas", "Datos", "Imagen", "Docking", "Tabla", "Layouts", "Frames", "Más"], tabs.Pages.Select(p => p.Text));
 
-        var frames = root.Children.Single(x => x.Name == "tabs").Children[^1].Children;
+        var frames = root.Children.Single(x => x.Name == "tabs").Children[^2].Children;
         Assert.All(frames.Take(2), x => Assert.True(x.Type.IsFrame));
         Assert.Equal("Facturación", ((GroupBox)frames[1].Control).Text);
     }

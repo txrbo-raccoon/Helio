@@ -496,6 +496,7 @@ public class DesignCanvas : ScrollPanel
         ImageView => new(100, 100),
         ListControl => new(150, 120),
         Slider or ProgressBar => new(150, 24),
+        Throbber => new(32, 32),
         NumericUpDown => new(100, 26),
         DatePicker => new(130, 26),
         MonthCalendar => control.Size,

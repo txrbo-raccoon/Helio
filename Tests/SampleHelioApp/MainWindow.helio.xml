@@ -2,7 +2,7 @@
         xmlns:x="urn:helio:x"
         xmlns:t="clr-namespace:SampleHelioApp"
         x:Class="SampleHelioApp.MainWindow"
-        Title="Helio Sample" Size="1100,520" ThemeMode="System" StylesheetFiles="Styles.css">
+        Title="Helio Sample" Size="1230,520" ThemeMode="System" StylesheetFiles="Styles.css">
     <!-- docked: always as wide as the window, 24 px high by default -->
     <MenuBar x:Name="menu" Dock="Top" />
 
@@ -35,7 +35,7 @@
     <ScrollPanel x:Name="scroll" Position="20,327" Size="640,150" Anchor="All" />
 
     <!-- far right: the newer controls, in tabs -->
-    <TabControl x:Name="tabs" Position="670,40" Size="420,440" Anchor="Top,Bottom,Right" SelectedIndexChanged="OnTabChanged">
+    <TabControl x:Name="tabs" Position="670,40" Size="550,440" Anchor="Top,Bottom,Right" SelectedIndexChanged="OnTabChanged">
         <TabPage Text="Entradas">
             <GroupBox Text="Preferencias" Position="10,8" Size="328,130">
                 <!-- one parent, two independent groups -->
@@ -165,6 +165,21 @@
             <t:AddressFrame x:Name="shipping" Text="Envío" Position="10,8" />
             <t:AddressFrame x:Name="billing" Text="Facturación" Position="10,150" />
             <Button Text="Copiar envío a facturación" Position="10,292" Size="200,28" Click="OnCopyAddress" />
+        </TabPage>
+
+        <TabPage Text="Más">
+            <!-- docked expanders close up when one folds -->
+            <Expander Text="Conexión" Dock="Top" Size="536,110" Margin="6">
+                <ToggleSwitch Text="Sincronizar" Checked="true" Position="12,12" />
+                <ToggleSwitch Text="Solo con wifi" Position="12,44" />
+            </Expander>
+            <Expander Text="Cargando" Dock="Top" Size="536,110" Margin="6">
+                <Throbber Position="12,16" Size="48,48" />
+                <ProgressBar Indeterminate="true" Position="80,30" Size="440,18" Anchor="Top,Left,Right" />
+            </Expander>
+            <Expander Text="Avanzado (plegado)" Expanded="false" Dock="Top" Size="536,90" Margin="6">
+                <Label Text="Contenido oculto hasta desplegarlo" Position="12,16" />
+            </Expander>
         </TabPage>
     </TabControl>
 

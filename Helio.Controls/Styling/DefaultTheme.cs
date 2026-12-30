@@ -109,6 +109,13 @@ internal static class DefaultTheme
 
         ProgressBar { background-color: var(--control); fill-color: var(--accent); border-color: var(--border); }
 
+        Throbber { fill-color: var(--accent); }
+
+        Expander { color: var(--text); header-color: var(--control); border-color: var(--border); }
+        Expander:hover { header-color: var(--control-hover); }
+        Expander:pressed { header-color: var(--control-pressed); }
+        Expander:focused { border-color: var(--accent); }
+
         NumericUpDown, DatePicker { button-color: var(--control); }
 
         MonthCalendar {
@@ -160,6 +167,7 @@ internal static class DefaultTheme
             * { font-size: 18; }
             ListControl { row-height: 40; }
             DataGrid { row-height: 40; header-height: 40; }
+            Expander { header-height: 40; }
         }
         """;
 }

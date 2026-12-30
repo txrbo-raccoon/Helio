@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using System.Numerics;
 using System.Xml.Linq;
 
 namespace Helio.Controls.Layout;
@@ -50,8 +51,14 @@ public static class LayoutWriter
         {
             foreach (var property in type.Properties)
             {
-                if (node.SetProperties.Contains(property.Name) && !(property.Name == "Size" && node.Type.SizesItself(node.Control)))
-                    element.Add(new XAttribute(property.Name, property.Format(node.Control)));
+                if (!node.SetProperties.Contains(property.Name) || (property.Name == "Size" && node.Type.SizesItself(node.Control)))
+                    continue;
+
+                // a folded expander is only as tall as its header
+                var value = property.Name == "Size" && node.Control is Expander expander
+                    ? LayoutValues.Format(new Vector2(expander.Size.X, expander.FullHeight))
+                    : property.Format(node.Control);
+                element.Add(new XAttribute(property.Name, value));
             }
         }
 

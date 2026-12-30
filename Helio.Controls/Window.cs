@@ -763,7 +763,7 @@ public class Window : Panel
     // shortcut: focus doesn't scroll a ScrollPanel to the focused control, add that when long forms need it
     private static IEnumerable<Control> Descendants(Control root)
     {
-        if (root is not Panel panel)
+        if (root is not Panel panel || root is Expander { Expanded: false })
             yield break;
 
         foreach (var child in panel.Children.OrderBy(x => x.TabIndex))

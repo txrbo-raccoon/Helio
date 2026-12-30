@@ -20,6 +20,11 @@ public class ProgressBar : Control
         set => _value = value;
     }
 
+    /// <summary>
+    /// Shows a block running along the bar instead of <see cref="Value"/>, for work of unknown length
+    /// </summary>
+    public bool Indeterminate { get; set; }
+
     private Color? _backgroundColor;
     public Color BackgroundColor { get => _backgroundColor ?? Styled(nameof(BackgroundColor), Color.Empty); set => _backgroundColor = value; }
     private Color? _fillColor;
@@ -33,7 +38,25 @@ public class ProgressBar : Control
         float ratio = Maximum > Minimum ? (Value - Minimum) / (Maximum - Minimum) : 0;
 
         ctx.FillRect(pos, Size, BackgroundColor);
-        ctx.FillRect(pos + Vector2.One, new Vector2((Size.X - 2) * ratio, Size.Y - 2), FillColor);
+        if (Indeterminate)
+            DrawRunningBlock(ctx, pos + Vector2.One, Size - new Vector2(2));
+        else
+            ctx.FillRect(pos + Vector2.One, new Vector2((Size.X - 2) * ratio, Size.Y - 2), FillColor);
         ctx.DrawRect(pos, Size, BorderColor);
+    }
+
+    private void DrawRunningBlock(IRenderContext ctx, Vector2 pos, Vector2 size)
+    {
+        const int cycleMs = 1500;
+        float width = size.X * 0.3f;
+        // from just outside the left edge to just outside the right one
+        float left = Environment.TickCount64 % cycleMs / (float)cycleMs * (size.X + width) - width;
+
+        ctx.PushClip(pos, size);
+        ctx.FillRect(pos + new Vector2(left, 0), new Vector2(width, size.Y), FillColor);
+        ctx.PopClip();
+
+        // drawing asks for the next frame, so it only animates while it's on screen
+        (Root as Window)?.Invalidate();
     }
 }

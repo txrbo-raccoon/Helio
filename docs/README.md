@@ -329,10 +329,13 @@ MessageBox.Show(window, "Save changes?", "Editor", MessageBoxButtons.YesNoCancel
 | `ComboBox`, `ListBox` | `Items`, `SelectedIndex`, `SelectedItem`, `SelectionChanged` |
 | `TreeView` | `Nodes` (`TreeNode` with `Text`, `Tag`, `IsExpanded`), `SelectedNode` |
 | `DataGrid` | `ItemsSource`, `Columns`, `SelectionMode`, `ReadOnly`, `SelectedItem`, `FilterText`, `Filter`, `Refresh()`, `CellValueChanged` |
-| `Slider`, `ProgressBar` | `Minimum`, `Maximum`, `Value` |
+| `Slider`, `ProgressBar` | `Minimum`, `Maximum`, `Value`; `ProgressBar` has `Indeterminate` for work of unknown length |
+| `Throbber` | spinning dots while something loads; hide it with `IsVisible` |
+| `ToggleSwitch` | an on/off switch with the members of `CheckBox` |
 | `ImageView` | `Source` (relative paths resolve against `Assets.BaseDirectory`), `Stretch` |
 | `Chart` | `Kind` (`Bar`/`Line`), `Values`, `Labels`, `Title`, `Format`, `Culture` |
 | `GroupBox` | `Text` caption; children dock below it |
+| `Expander` | `Text` header that folds the panel, `Expanded`, `ExpandedChanged`; docked and flowing siblings close up |
 | `TabControl` / `TabPage` | pages as children, `SelectedIndex` |
 | `MenuBar` / `MenuItem` | `Items`, `Text` (`-` is a separator), `Shortcut`, `Click` |
 

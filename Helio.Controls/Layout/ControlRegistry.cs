@@ -159,6 +159,8 @@ public sealed class ControlRegistry
             .Property("Checked", c => c.Checked, (c, v) => c.Checked = v)
             .Event("CheckedChanged");
 
+        registry.Register(() => new ToggleSwitch());
+
         registry.Register(() => new TextBox())
             .Property("Text", c => c.Text, (c, v) => c.Text = v)
             .Property("FontSize", c => c.FontSize, (c, v) => c.FontSize = v)
@@ -253,9 +255,13 @@ public sealed class ControlRegistry
             .Property("Minimum", c => c.Minimum, (c, v) => c.Minimum = v)
             .Property("Maximum", c => c.Maximum, (c, v) => c.Maximum = v)
             .Property("Value", c => c.Value, (c, v) => c.Value = v)
+            .Property("Indeterminate", c => c.Indeterminate, (c, v) => c.Indeterminate = v)
             .Property("BackgroundColor", c => c.BackgroundColor, (c, v) => c.BackgroundColor = v)
             .Property("FillColor", c => c.FillColor, (c, v) => c.FillColor = v)
             .Property("BorderColor", c => c.BorderColor, (c, v) => c.BorderColor = v);
+
+        registry.Register(() => new Throbber())
+            .Property("FillColor", c => c.FillColor, (c, v) => c.FillColor = v);
 
         registry.Register(() => new NumericUpDown())
             .Property("Minimum", c => c.Minimum, (c, v) => c.Minimum = v)
@@ -318,6 +324,16 @@ public sealed class ControlRegistry
             .Property("FontSize", c => c.FontSize, (c, v) => c.FontSize = v)
             .Property("TextColor", c => c.TextColor, (c, v) => c.TextColor = v)
             .Property("BorderColor", c => c.BorderColor, (c, v) => c.BorderColor = v);
+
+        registry.Register(() => new Expander())
+            .Property("Text", c => c.Text, (c, v) => c.Text = v)
+            .Property("Expanded", c => c.Expanded, (c, v) => c.Expanded = v)
+            .Property("HeaderHeight", c => c.HeaderHeight, (c, v) => c.HeaderHeight = v)
+            .Property("FontSize", c => c.FontSize, (c, v) => c.FontSize = v)
+            .Property("TextColor", c => c.TextColor, (c, v) => c.TextColor = v)
+            .Property("HeaderColor", c => c.HeaderColor, (c, v) => c.HeaderColor = v)
+            .Property("BorderColor", c => c.BorderColor, (c, v) => c.BorderColor = v)
+            .Event("ExpandedChanged");
 
         registry.Register(() => new TabControl())
             .Property("SelectedIndex", c => c.SelectedIndex, (c, v) => c.SelectedIndex = v)

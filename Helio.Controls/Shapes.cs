@@ -20,6 +20,20 @@ internal static class Shapes
     }
 
     /// <summary>
+    /// Rectangle with round ends, wider than tall
+    /// </summary>
+    public static void FillPill(IRenderContext ctx, Vector2 position, Vector2 size, Color color)
+    {
+        float radius = size.Y / 2;
+        for (float y = 0; y < size.Y; y++)
+        {
+            float offset = y + 0.5f - radius;
+            float inset = MathF.Round(radius - MathF.Sqrt(MathF.Max(radius * radius - offset * offset, 0)));
+            ctx.FillRect(position + new Vector2(inset, y), new Vector2(size.X - 2 * inset, 1), color);
+        }
+    }
+
+    /// <summary>
     /// Triangle pointing up or down, centered on the point
     /// </summary>
     public static void FillArrow(IRenderContext ctx, Vector2 center, bool up, Color color)
