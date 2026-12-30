@@ -2,7 +2,7 @@
 
 Lightweight UI library for C# on top of SDL2, NativeAOT-compatible. Target: .NET 10 (SDK 11). Author: txrbo_raccoon. License: MIT. Repository: https://github.com/txrbo-raccoon/Helio
 
-Long-term goals, in order: anchoring (done) → XML layout format (done) → a visual designer in the style of SceneBuilder / Cambalache / the WinForms designer, **built with Helio itself (dogfooding)**. Publishing as a NuGet package comes after the designer work.
+Long-term goals, in order: anchoring (done) → XML layout format (done) → a visual designer in the style of SceneBuilder / Cambalache / the WinForms designer, **built with Helio itself (dogfooding)**.
 
 ## Hard constraints
 
@@ -28,7 +28,7 @@ Long-term goals, in order: anchoring (done) → XML layout format (done) → a v
 | `Samples/HelioPosMobile` | HelioPos on Android: compiles the sources and layouts of `Samples/HelioPos` as they are and adds a landscape activity. |
 | `Tests/PosBenchmark` | Frame-time benchmark: a POS sales screen (60 product buttons with images, 40-line ticket `DataGrid`, total, pay button) drawn 300 times in a tight loop (layout + draw + present). `SDL_RENDER_DRIVER=software` simulates a machine without a GPU. |
 
-Shared NuGet metadata lives in `Directory.Build.props` (version 0.1.0).
+Shared NuGet metadata lives in `Directory.Build.props` (version 1.0.0).
 
 ## Commands
 
@@ -147,7 +147,7 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - `ThemeMode.System` follows Android's dark mode, also when it changes while the app is open (`SystemTheme.Detector`, `RefreshSystemTheme`).
 - **Package**: `make nuget-android ANDROID_HOME=<sdk>` packs `Helio.Android` (natives in its `.aar`; `Helio.Rendering`'s package leaves the Android ones out). An app only references it: the generator and layout targets come through `Helio.Core`. Verified with an outside app from a local feed.
 - **NativeAOT** (`PublishAot` in the app's csproj, `-p:AndroidNdkDirectory=<ndk>`) works, tried with a minimal app from the packages. It turns R8 on, which would strip SDL's Java classes: `proguard.txt` keeps them.
-- Left: several fingers, Android 11 to 13 and 15 not tried, custom fonts must be set through `SdlRenderContext.FontPath`, not published to nuget.org.
+- Left: several fingers, Android 11 to 13 and 15 not tried, custom fonts must be set through `SdlRenderContext.FontPath`.
 
 ### Layout XML (`*.helio.xml`)
 ```xml
@@ -285,6 +285,6 @@ Left from this round: templates remake every control on any change, template bin
 - The generator depends on the whole compilation, so every edit regenerates all layouts (`shortcut:` in `LayoutGenerator`).
 
 ### Packaging
-- Not published to nuget.org yet; version 0.1.0.
+- On nuget.org: 0.1.0 (`Helio.Rendering`, `Helio.Controls`, `Helio.Core`, `Helio.Diagnostics`). 1.0.0 adds `Helio.Android`; pack with `make nuget nuget-android`.
 - Linux-x64 and osx-arm64 natives. Both folders now contain the official libsdl-org release binaries under the names `SdlLibraries` resolves: linux-x64 built from the release tags (RUNPATH `$ORIGIN`, vendored FreeType/HarfBuzz), verified in WSL/Ubuntu (build, 236 tests, SampleHelioApp native load); osx-arm64 arm64 slices extracted from the release `.dmg`s with `@rpath`/`@loader_path` install names and ad-hoc signing, not yet run on a real Mac.
 - The `SDL2-CS.dll` dependency is old (net20, causes `NU1701`). Consider replacing it with up-to-date bindings using `LibraryImport`.

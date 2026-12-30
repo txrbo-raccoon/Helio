@@ -35,9 +35,9 @@ Reference `Helio.Core`. It brings the controls, the SDL2 renderer with its nativ
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Helio.Core" Version="0.1.0" />
+        <PackageReference Include="Helio.Core" Version="1.0.0" />
         <!-- optional: F12 inspector in debug builds -->
-        <PackageReference Include="Helio.Diagnostics" Version="0.1.0" />
+        <PackageReference Include="Helio.Diagnostics" Version="1.0.0" />
     </ItemGroup>
 </Project>
 ```

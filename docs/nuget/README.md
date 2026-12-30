@@ -1,6 +1,6 @@
 # Helio
 
-A lightweight desktop UI library for C# on top of SDL2, built for **NativeAOT**.
+A lightweight desktop and Android UI library for C# on top of SDL2, built for **NativeAOT**.
 
 It offers WinForms-style controls (anchoring, docking, menus, data grid, dialogs) together with XML layouts compiled to C#, compiled data binding, CSS-like styling with light and dark themes, touch input and High-DPI scaling. No reflection is used to build or bind the UI.
 
@@ -11,6 +11,7 @@ It offers WinForms-style controls (anchoring, docking, menus, data grid, dialogs
 | `Helio.Core` | Apps. It brings the controls, the SDL2 renderer with native binaries, and the layout source generator. |
 | `Helio.Controls` | Libraries of custom controls. It has no SDL dependency. |
 | `Helio.Rendering` | The SDL2 backend, including SDL2, SDL2_ttf and SDL2_image for win-x64, linux-x64 and osx-arm64. |
+| `Helio.Android` | Android apps (`net11.0-android`): derive your activity from `HelioActivity` and return your window from `CreateWindow()`. It brings `Helio.Core`. |
 | `Helio.Diagnostics` | DevTools for debug builds: press F12 to inspect the live control tree. |
 
 ## Quick start

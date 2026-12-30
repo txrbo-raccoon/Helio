@@ -7,7 +7,7 @@ A lightweight desktop UI library for C# on top of SDL2, built for **NativeAOT**.
 
 Helio gives you a WinForms-style control set (anchoring, docking, menus, data grid, dialogs) with a few modern pieces on top: XML layouts compiled to C#, compiled data binding, CSS-like styling with light and dark themes, touch input and High-DPI scaling. No reflection is used to build or bind the UI, so a trimmed, self-contained NativeAOT executable just works. A full sample app publishes to a 3.7 MB exe.
 
-> **Status:** early development (version 0.1.0). The API may still change, and the packages aren't on nuget.org yet: build them with `dotnet pack`.
+> **Status:** version 1.0.0. Runs on Windows, Linux, macOS and Android; macOS hasn't been tried on a real Mac yet.
 
 ## Why Helio
 
