@@ -15,6 +15,7 @@
     <ItemGroup>
       <!-- HelioRuntime drives the lifecycle hooks -->
       <InternalsVisibleTo Include="Helio.Core" />
+      <InternalsVisibleTo Include="Helio.Web" />
     </ItemGroup>
 
 </Project>
