@@ -34,8 +34,8 @@ public abstract class HelioActivity : SDLActivity
         base.OnCreate(savedInstanceState);
         // SDL's view, which only gets what the system didn't already keep it out of
         MLayout?.SetOnApplyWindowInsetsListener(new InsetsListener());
-        // apps targeting Android 16+ get Back only here; older ones, in OnBackPressed
-        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        // before Android 16, Back reaches the runtime as a key through SDL
+        if (OperatingSystem.IsAndroidVersionAtLeast(36))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(IOnBackInvokedDispatcher.PriorityDefault, new BackCallback());
     }
 
@@ -69,6 +69,13 @@ public abstract class HelioActivity : SDLActivity
             {
                 var safe = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
                 _last = (safe.Left, safe.Top, safe.Right, safe.Bottom);
+            }
+            // fullscreen: these versions still count the hidden bars, so only the camera's cutout matters
+            else if (((SystemUiFlags)(int)v.WindowSystemUiVisibility).HasFlag(SystemUiFlags.HideNavigation))
+            {
+                _last = default;
+                if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
+                    _last = (cutout.SafeInsetLeft, cutout.SafeInsetTop, cutout.SafeInsetRight, cutout.SafeInsetBottom);
             }
             else
             {

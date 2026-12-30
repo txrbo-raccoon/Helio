@@ -226,11 +226,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             return;
         }
 
-        // zero position means "let SDL center it on the window's display"
-        var native = new SdlWindow(window.Title, window.Size * SdlWindow.DisplayScale(window.Display),
-            window.Position == Vector2.Zero ? null : window.Position,
-            SDL_WindowFlags.SDL_WINDOW_RESIZABLE | (window.Borderless ? SDL_WindowFlags.SDL_WINDOW_BORDERLESS : 0),
-            window.Display);
+        var native = CreateNative(window);
         window.SystemScale = SdlWindow.DisplayScale(native.CurrentDisplay);
         native.Scale = window.Scale;
         if (!SingleNativeWindow)
@@ -242,6 +238,28 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
             native.SetOwner(ownerEntry.Native);
 
         Show(new OpenWindowEntry(window, native));
+    }
+
+    private static SdlWindow CreateNative(Window window)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                // zero position means "let SDL center it on the window's display"
+                return new SdlWindow(window.Title, window.Size * SdlWindow.DisplayScale(window.Display),
+                    window.Position == Vector2.Zero ? null : window.Position,
+                    SDL_WindowFlags.SDL_WINDOW_RESIZABLE | (window.Borderless ? SDL_WindowFlags.SDL_WINDOW_BORDERLESS : 0),
+                    window.Display);
+            }
+            // turning the screen or leaving the app while it starts takes Android's surface away for a moment
+            catch (InvalidOperationException) when (OperatingSystem.IsAndroid() && attempt < 100)
+            {
+                // waits here while the app is in the background
+                SDL_PumpEvents();
+                Thread.Sleep(50);
+            }
+        }
     }
 
     private void Show(OpenWindowEntry entry)
@@ -486,6 +504,12 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
 
             case SDL_EventType.SDL_MOUSEWHEEL when Find(evt.wheel.windowID) is { } window:
                 window.HandleMouseWheel(new Vector2(evt.wheel.x, evt.wheel.y) * WheelDirection(evt));
+                break;
+
+            // before Android 16, SDL takes Back as a key and the activity never hears of it; from 16 on the activity does, besides this key
+            case SDL_EventType.SDL_KEYDOWN when OperatingSystem.IsAndroid() && evt.key.keysym.sym == SDL_Keycode.SDLK_AC_BACK:
+                if (evt.key.repeat == 0 && !OperatingSystem.IsAndroidVersionAtLeast(36))
+                    GoBack();
                 break;
 
             case SDL_EventType.SDL_KEYDOWN when Find(evt.key.windowID) is { } window && ToKey(evt.key.keysym.sym) is not Key.Unknown and var key:

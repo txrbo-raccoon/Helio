@@ -132,6 +132,8 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - **Several windows** (`HelioRuntime.SingleNativeWindow`, on for Android, internal; tests use it on SDL's dummy driver): SDL2 allows one native window there, so every `Window` is drawn in the first one's, in opening order. Normal windows fill the screen and cover those below; `ShowModal` ones keep their size (shrunk to fit), centered over a dimmed background. The last one opened gets all input. The first sets the title, icon and fullscreen; the others take their opener's `Scale` unless they set their own.
 - The dialog's offset is `SdlRenderContext.Origin`, not SDL's viewport: SDL rewrites finger coordinates by the viewport, from Java's thread.
 - Back (`HelioRuntime.GoBack`, called by `HelioActivity`): the system closes its keyboard first, then the top popup closes, then the top window through `Closing`; closing the last one ends the app.
+- Also tried on an Android 10 emulator (API 29): Back arrives there as SDL's `SDLK_AC_BACK` key, not through the activity (Android 16 sends both, so the runtime ignores the key from API 36 on), and fullscreen insets still count the hidden bars, so only the cutout is used.
+- `HelioRuntime.CreateNative` retries on Android: rotating or leaving the app while it starts takes the surface away for a moment and `SDL_CreateWindow` fails.
 - Lost graphics context: on `SDL_RENDER_DEVICE_RESET` the runtime calls `SdlWindow.ResetRenderer()` (new renderer, texture caches emptied, fonts kept) on every window; Direct3D 11/12 send the same event. Checked on the phone by destroying the GL context before going to the background (`eglDestroyContext`); the Windows path is untested.
 - Orientation: SDL overrides the activity's, so set it with `[assembly: MetaData("SDL_ENV.SDL_IOS_ORIENTATIONS", Value = "LandscapeLeft LandscapeRight")]`.
 - The system keyboard follows the focused `TakesTextInput` control (`HelioRuntime.UpdateSystemKeyboard`); with `TouchMode`, Helio's own shows instead.
@@ -140,7 +142,7 @@ The `Makefile` wraps these (`make help`): `build`, `test`, `run`, `designer`, `p
 - `ThemeMode.System` follows Android's dark mode, also when it changes while the app is open (`SystemTheme.Detector`, `RefreshSystemTheme`).
 - **Package**: `make nuget-android ANDROID_HOME=<sdk>` packs `Helio.Android` (natives in its `.aar`; `Helio.Rendering`'s package leaves the Android ones out). An app only references it: the generator and layout targets come through `Helio.Core`. Verified with an outside app from a local feed.
 - **NativeAOT** (`PublishAot` in the app's csproj, `-p:AndroidNdkDirectory=<ndk>`) works, tried with a minimal app from the packages. It turns R8 on, which would strip SDL's Java classes: `proguard.txt` keeps them.
-- Left: several fingers, Back tested on Android 16 only, custom fonts must be set through `SdlRenderContext.FontPath`, not published to nuget.org.
+- Left: several fingers, Android 11 to 15 not tried, custom fonts must be set through `SdlRenderContext.FontPath`, not published to nuget.org.
 
 ### Layout XML (`*.helio.xml`)
 ```xml
