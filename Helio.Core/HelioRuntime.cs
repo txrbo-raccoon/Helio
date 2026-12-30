@@ -45,6 +45,8 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
     private readonly HashSet<Window> _themeChecked = [];
     private Thread? _thread;
     private bool _stopping;
+    // Android can still show the first frame after a resize in a buffer of the old size, so another one follows
+    private bool _resized;
     // the finger being followed; others are ignored until it lifts
     private long? _finger;
 
@@ -170,6 +172,10 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                         entry.Window.IsInvalidated = false;
                     group.Key.RenderFrame();
                 }
+
+                if (_resized)
+                    _windows.ForEach(x => x.Window.Invalidate());
+                _resized = false;
             }
         }
         finally
@@ -467,6 +473,7 @@ public sealed class HelioRuntime : IWindowHost, IClipboard
                         break;
                     case SDL_WindowEventID.SDL_WINDOWEVENT_SIZE_CHANGED when SingleNativeWindow:
                         _windows.ForEach(Arrange);
+                        _resized = true;
                         break;
                     case SDL_WindowEventID.SDL_WINDOWEVENT_SIZE_CHANGED:
                         window.Size = new Vector2(evt.window.data1, evt.window.data2) / window.Scale;

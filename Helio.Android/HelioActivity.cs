@@ -34,6 +34,9 @@ public abstract class HelioActivity : SDLActivity
         base.OnCreate(savedInstanceState);
         // SDL's view, which only gets what the system didn't already keep it out of
         MLayout?.SetOnApplyWindowInsetsListener(new InsetsListener());
+        // Android tints the whole focused view after a key press (hardware keyboard, barcode scanner)
+        if (OperatingSystem.IsAndroidVersionAtLeast(26) && MLayout?.GetChildAt(0) is { } surface)
+            surface.DefaultFocusHighlightEnabled = false;
         // before Android 16, Back reaches the runtime as a key through SDL
         if (OperatingSystem.IsAndroidVersionAtLeast(36))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(IOnBackInvokedDispatcher.PriorityDefault, new BackCallback());
@@ -45,11 +48,10 @@ public abstract class HelioActivity : SDLActivity
         _runtime?.RefreshSystemTheme();
     }
 
-    // dark icons over a light window and the other way round
-    // shortcut: Android 11+; older versions keep the activity theme's icons, use SystemUiFlags.LightStatusBar if they matter
+    // dark icons over a light window and the other way round; before Android 15 the bars have their own dark background
     private void SetDarkBars(bool dark) => RunOnUiThread(() =>
     {
-        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        if (OperatingSystem.IsAndroidVersionAtLeast(35))
         {
             const int light = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
             Window?.InsetsController?.SetSystemBarsAppearance(dark ? 0 : light, light);
