@@ -115,7 +115,8 @@ public abstract class HelioActivity : SDLActivity
     {
         string target = Path.Combine(FilesDir!.AbsolutePath, AssetFolder);
         string marker = target + ".version";
-        string version = PackageManager!.GetPackageInfo(PackageName!, 0)!.LastUpdateTime.ToString();
+        // an update doesn't always change the update time (seen on Android 14), but every install gets its own folder
+        string version = $"{PackageManager!.GetPackageInfo(PackageName!, 0)!.LastUpdateTime} {ApplicationInfo!.SourceDir}";
         if (File.Exists(marker) && File.ReadAllText(marker) == version)
             return target;
 
