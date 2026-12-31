@@ -1,23 +1,24 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project>
+
+    <!-- Helio.Sdk, imported by path inside this repository; an app outside it writes <Project Sdk="Helio.Sdk/1.1.0">.
+         dotnet run: desktop. -p:HelioTarget=web: served to browsers. dotnet publish -p:HelioTarget=wasm: static WebAssembly site. -->
+    <PropertyGroup>
+        <HelioRepoRoot>$(MSBuildThisFileDirectory)..\..\</HelioRepoRoot>
+    </PropertyGroup>
+    <Import Project="..\..\Helio.Sdk\Sdk\Sdk.props" />
 
     <PropertyGroup>
-        <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
-        <PublishAot>true</PublishAot>
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\Helio.Core\Helio.Core.csproj" />
-      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <AdditionalFiles Include="**\*.helio.xml" />
       <None Include="Pos.css" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\..\Tests\SampleHelioApp\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+
+    <Import Project="..\..\Helio.Sdk\Sdk\Sdk.targets" />
 
 </Project>

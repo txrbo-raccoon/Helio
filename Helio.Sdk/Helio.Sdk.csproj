@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- An MSBuild SDK package (<Project Sdk="Helio.Sdk/1.1.0">): only the Sdk folder, plus the version it references Helio's packages at -->
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <PackageType>MSBuildSdk</PackageType>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+        <Description>One project for a Helio app on every target: dotnet run for the desktop, -p:HelioTarget=web to serve it to browsers from ASP.NET Core, -p:HelioTarget=wasm to publish it as a static WebAssembly site.</Description>
+        <PackageTags>$(PackageTags);msbuild;sdk;web;wasm</PackageTags>
+        <HelioVersionFile>$(IntermediateOutputPath)Version.props</HelioVersionFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <None Include="Sdk\**" Pack="true" PackagePath="Sdk\" />
+      <None Include="$(HelioVersionFile)" Pack="true" PackagePath="Sdk\Version.props" Visible="false" />
+    </ItemGroup>
+
+    <Target Name="WriteHelioVersion" BeforeTargets="_GetPackageFiles;GenerateNuspec">
+        <WriteLinesToFile File="$(HelioVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                          Lines="&lt;Project&gt;&lt;PropertyGroup&gt;&lt;HelioSdkVersion&gt;$(Version)&lt;/HelioSdkVersion&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" />
+    </Target>
+
+</Project>

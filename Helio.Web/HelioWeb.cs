@@ -1,4 +1,5 @@
 using Helio.Controls;
+using Helio.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -49,5 +50,23 @@ public static class HelioWeb
     {
         using var stream = typeof(HelioWeb).Assembly.GetManifestResourceStream(name)!;
         return new StreamReader(stream).ReadToEnd();
+    }
+}
+
+/// <summary>
+/// <see cref="HelioApp"/> on a server: each browser tab gets a window from the app's factory. Helio.Sdk's web target sets it.
+/// </summary>
+public sealed class WebAppHost : IAppHost
+{
+    public bool WindowPerSession => true;
+
+    /// <summary>
+    /// Serves the app until the server stops; the command line reaches ASP.NET Core (<c>--urls</c> and so on)
+    /// </summary>
+    public void Run(Func<Window> createWindow)
+    {
+        var app = WebApplication.CreateSlimBuilder(Environment.GetCommandLineArgs()[1..]).Build();
+        app.MapHelio(createWindow);
+        app.Run();
     }
 }

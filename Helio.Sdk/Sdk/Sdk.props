@@ -1,0 +1,26 @@
+<Project>
+
+    <!-- One Helio app project, four targets: dotnet run (desktop), -p:HelioTarget=web (ASP.NET Core server), -p:HelioTarget=wasm (browser),
+         -p:HelioTarget=android (APK; needs the android workload and the Android SDK) -->
+    <PropertyGroup>
+        <HelioTarget Condition="'$(HelioTarget)' == ''">desktop</HelioTarget>
+        <!-- each target restores different packages for a different runtime, so each keeps its own obj and bin -->
+        <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">obj\$(HelioTarget)\</BaseIntermediateOutputPath>
+        <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">bin\$(HelioTarget)\</BaseOutputPath>
+    </PropertyGroup>
+
+    <Import Project="Version.props" Condition="Exists('$(MSBuildThisFileDirectory)Version.props')" />
+
+    <Import Sdk="Microsoft.NET.Sdk" Project="Sdk.props" Condition="'$(HelioTarget)' == 'desktop' or '$(HelioTarget)' == 'android'" />
+    <Import Sdk="Microsoft.NET.Sdk.Web" Project="Sdk.props" Condition="'$(HelioTarget)' == 'web'" />
+    <Import Sdk="Microsoft.NET.Sdk.WebAssembly" Project="Sdk.props" Condition="'$(HelioTarget)' == 'wasm'" />
+
+    <PropertyGroup>
+        <!-- a desktop app opens no console on Windows; the server and the browser build are plain executables -->
+        <OutputType Condition="'$(HelioTarget)' == 'desktop'">WinExe</OutputType>
+        <OutputType Condition="'$(HelioTarget)' != 'desktop'">Exe</OutputType>
+        <!-- the other targets' obj and bin folders hold generated sources that mustn't compile here -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    </PropertyGroup>
+
+</Project>

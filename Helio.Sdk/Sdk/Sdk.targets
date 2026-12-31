@@ -1,0 +1,88 @@
+<Project>
+
+    <PropertyGroup>
+        <!-- NativeAOT for the desktop and the server; WebAssembly has its own AOT (RunAOTCompilation, needs the wasm-tools workload) -->
+        <PublishAot Condition="'$(PublishAot)' == '' and ('$(HelioTarget)' == 'desktop' or '$(HelioTarget)' == 'web')">true</PublishAot>
+        <HelioPackage Condition="'$(HelioTarget)' == 'desktop'">Helio.Core</HelioPackage>
+        <HelioPackage Condition="'$(HelioTarget)' == 'web'">Helio.Web</HelioPackage>
+        <HelioPackage Condition="'$(HelioTarget)' == 'wasm'">Helio.Wasm</HelioPackage>
+        <HelioPackage Condition="'$(HelioTarget)' == 'android'">Helio.Android</HelioPackage>
+    </PropertyGroup>
+
+    <!-- Android: the workload's framework, whatever the project targets elsewhere, and an id from the project name unless it sets one -->
+    <PropertyGroup Condition="'$(HelioTarget)' == 'android'">
+        <TargetFramework>$(HelioAndroidTargetFramework)</TargetFramework>
+        <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion Condition="'$(SupportedOSPlatformVersion)' == ''">24</SupportedOSPlatformVersion>
+        <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == '' and '$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
+        <ApplicationId Condition="'$(ApplicationId)' == ''">dev.helio.$([System.Text.RegularExpressions.Regex]::Replace($(MSBuildProjectName.ToLowerInvariant()), '[^a-z0-9_]', ''))</ApplicationId>
+        <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">$(MSBuildProjectName)</ApplicationTitle>
+    </PropertyGroup>
+
+    <!-- the generator registers the target's HelioApp.Host before Main -->
+    <ItemGroup>
+        <CompilerVisibleProperty Include="HelioTarget" />
+        <!-- android: Landscape or Portrait locks the generated activity; HelioAndroidActivity=false for an app that writes its own -->
+        <CompilerVisibleProperty Include="HelioOrientation" />
+        <CompilerVisibleProperty Include="HelioAndroidActivity" />
+    </ItemGroup>
+
+    <!-- from NuGet; inside the Helio repository (HelioRepoRoot) from its projects instead -->
+    <ItemGroup Condition="'$(HelioRepoRoot)' == ''">
+        <PackageReference Include="$(HelioPackage)" Version="$(HelioSdkVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(HelioRepoRoot)' != ''">
+        <ProjectReference Include="$(HelioRepoRoot)$(HelioPackage)\$(HelioPackage).csproj" />
+        <ProjectReference Include="$(HelioRepoRoot)Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <AdditionalFiles Include="**\*.helio.xml" Exclude="$(DefaultItemExcludes);@(AdditionalFiles)" Condition="'$(HelioLayouts)' != 'false'" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(HelioTarget)' == 'wasm'">
+        <!-- the web SDKs publish every *.json and *.config in the project as Content: in a public static site only wwwroot's may go -->
+        <Content Remove="**\*.json;**\*.config" />
+        <Content Include="wwwroot\**\*.json;wwwroot\**\*.config" />
+        <Content Include="$(MSBuildThisFileDirectory)wasm\index.html" Link="wwwroot\index.html" Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\index.html')" />
+    </ItemGroup>
+
+    <Import Sdk="Microsoft.NET.Sdk" Project="Sdk.targets" Condition="'$(HelioTarget)' == 'desktop' or '$(HelioTarget)' == 'android'" />
+    <Import Sdk="Microsoft.NET.Sdk.Web" Project="Sdk.targets" Condition="'$(HelioTarget)' == 'web'" />
+    <Import Sdk="Microsoft.NET.Sdk.WebAssembly" Project="Sdk.targets" Condition="'$(HelioTarget)' == 'wasm'" />
+
+    <!-- The files the app ships next to it (None items with CopyToOutputDirectory) where each target finds them through Assets.
+         WebAssembly: served from wwwroot, so the browser loads images and fonts by URL, and the others embedded for Helio.Wasm to write
+         into the in-memory file system, where File reads them. Android: in Assets/helio, which HelioActivity copies to the app's files. -->
+    <Target Name="_HelioAppFiles" BeforeTargets="PrepareForBuild" Condition="'$(HelioTarget)' == 'wasm' or '$(HelioTarget)' == 'android'">
+        <ItemGroup>
+            <!-- None only: the web SDKs add *.json and *.config as Content, and nuget.config may hold feed credentials -->
+            <_HelioCandidate Include="@(None)" />
+            <_HelioFile Include="@(_HelioCandidate)" Condition="'%(_HelioCandidate.CopyToOutputDirectory)' == 'PreserveNewest' or '%(_HelioCandidate.CopyToOutputDirectory)' == 'Always'" />
+            <_HelioFile HelioPath="%(_HelioFile.Link)" Condition="'%(_HelioFile.Link)' != ''" />
+            <_HelioFile HelioPath="%(_HelioFile.Identity)" Condition="'%(_HelioFile.Link)' == ''" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(HelioTarget)' == 'wasm'">
+            <Content Include="@(_HelioFile)" Link="wwwroot\%(_HelioFile.HelioPath)" CopyToOutputDirectory="Never" />
+            <EmbeddedResource Include="@(_HelioFile)" LogicalName="helio-files/$([System.String]::Copy('%(_HelioFile.HelioPath)').Replace('\', '/'))"
+                              Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_HelioFile.Extension)', '^\.(png|jpe?g|gif|bmp|webp|svg|ico|ttf|otf)$', RegexOptions.IgnoreCase))" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(HelioTarget)' == 'android'">
+            <AndroidAsset Include="@(_HelioFile)" Link="Assets\helio\%(_HelioFile.HelioPath)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- the android workload turns Exe into Library ("no Main needed"), but the generated activity runs the app's Main, which may be top-level
+         statements, so the assembly stays an executable; the workload has already decided it builds an application from the Exe -->
+    <PropertyGroup Condition="'$(HelioTarget)' == 'android' and '$(AndroidApplication)' == 'true'">
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <!-- after the android workload's implicit usings: its Button and ListView would clash with Helio's controls -->
+    <ItemGroup Condition="'$(HelioTarget)' == 'android'">
+        <Using Remove="Android.Widget" />
+    </ItemGroup>
+
+    <Target Name="_HelioCheckTarget" BeforeTargets="Restore;Build">
+        <Error Condition="'$(HelioTarget)' != 'desktop' and '$(HelioTarget)' != 'web' and '$(HelioTarget)' != 'wasm' and '$(HelioTarget)' != 'android'"
+               Text="HelioTarget must be desktop, web, wasm or android, not '$(HelioTarget)'" />
+    </Target>
+
+</Project>

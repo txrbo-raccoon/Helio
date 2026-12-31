@@ -25,6 +25,44 @@ public static class HelioWasm
             throw new PlatformNotSupportedException("Helio.Wasm runs in a browser; publish the app as WebAssembly");
         WasmHost.Instance.Open(window);
     }
+
+    private static bool _filesWritten;
+
+    /// <summary>
+    /// Writes the files Helio.Sdk embedded in the app (its CopyToOutputDirectory files: stylesheets, strings, data) into
+    /// WebAssembly's in-memory file system under <see cref="Assets.BaseDirectory"/>, so the app reads them with File as on the desktop
+    /// </summary>
+    // shortcut: never written back, so what the app saves is lost on reload; localStorage when an app needs to keep data
+    public static void WriteAppFiles()
+    {
+        if (_filesWritten || System.Reflection.Assembly.GetEntryAssembly() is not { } app)
+            return;
+
+        _filesWritten = true;
+        foreach (var name in app.GetManifestResourceNames().Where(x => x.StartsWith("helio-files/", StringComparison.Ordinal)))
+        {
+            var path = Assets.Resolve(name["helio-files/".Length..]);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var resource = app.GetManifestResourceStream(name)!;
+            using var file = File.Create(path);
+            resource.CopyTo(file);
+        }
+    }
+}
+
+/// <summary>
+/// <see cref="Helio.Core.HelioApp"/> in the browser: the app's files go into the in-memory file system before its window is made.
+/// Helio.Sdk's wasm target sets it.
+/// </summary>
+public sealed class WasmAppHost : Helio.Core.IAppHost
+{
+    public bool WindowPerSession => false;
+
+    public void Run(Func<Window> createWindow)
+    {
+        HelioWasm.WriteAppFiles();
+        HelioWasm.Run(createWindow());
+    }
 }
 
 /// <summary>

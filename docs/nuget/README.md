@@ -8,6 +8,7 @@ It offers WinForms-style controls (anchoring, docking, menus, data grid, dialogs
 
 | Package | Use it for |
 |---|---|
+| `Helio.Sdk` | One project for every target: `<Project Sdk="Helio.Sdk/1.1.0">`, then `dotnet run` (desktop), `dotnet run -p:HelioTarget=web` (browsers, served by ASP.NET Core) or `dotnet publish -p:HelioTarget=wasm` (static WebAssembly site). Start the app with `new HelioApp().Run(() => new MainWindow())`. |
 | `Helio.Core` | Apps. It brings the controls, the SDL2 renderer with native binaries, and the layout source generator. |
 | `Helio.Controls` | Libraries of custom controls. It has no SDL dependency. |
 | `Helio.Rendering` | The SDL2 backend, including SDL2, SDL2_ttf and SDL2_image for win-x64, linux-x64 and osx-arm64. |

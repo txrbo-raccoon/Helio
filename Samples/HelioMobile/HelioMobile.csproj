@@ -1,10 +1,14 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project>
+
+    <!-- On Helio.Sdk (imported by path inside this repository; an app outside it writes <Project Sdk="Helio.Sdk/1.1.0">):
+         -p:HelioTarget=android builds the APK, and the same project runs on the desktop, the web and WebAssembly -->
+    <PropertyGroup>
+        <HelioRepoRoot>$(MSBuildThisFileDirectory)..\..\</HelioRepoRoot>
+    </PropertyGroup>
+    <Import Project="..\..\Helio.Sdk\Sdk\Sdk.props" />
 
     <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <TargetFramework>net11.0-android</TargetFramework>
-        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
-        <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+        <TargetFramework>net10.0</TargetFramework>
         <ApplicationId>dev.helio.mobile</ApplicationId>
         <ApplicationTitle>Helio</ApplicationTitle>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -13,14 +17,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\Helio.Android\Helio.Android.csproj" />
-      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+      <None Include="Strings.txt;Styles.css;img\*.png" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
-    <ItemGroup>
-      <AdditionalFiles Include="**\*.helio.xml" />
-      <!-- its Button and ListView would clash with Helio's controls -->
-      <Using Remove="Android.Widget" />
-    </ItemGroup>
+    <Import Project="..\..\Helio.Sdk\Sdk\Sdk.targets" />
 
 </Project>
