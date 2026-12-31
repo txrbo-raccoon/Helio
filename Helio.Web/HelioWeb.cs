@@ -16,11 +16,8 @@ public static class HelioWeb
     {
         app.UseWebSockets();
 
-        app.MapGet("/", () =>
-        {
-            using var page = typeof(HelioWeb).Assembly.GetManifestResourceStream("index.html")!;
-            return Results.Text(new StreamReader(page).ReadToEnd(), "text/html; charset=utf-8");
-        });
+        app.MapGet("/", () => Results.Text(Resource("index.html"), "text/html; charset=utf-8"));
+        app.MapGet("/helio.js", () => Results.Text(Resource("helio.js"), "text/javascript; charset=utf-8"));
 
         // the browser draws with the very font files the server measures with: the bundled Noto Sans or a window's FontFile
         app.MapGet("/font/{id:int}", (int id) => ServerMetrics.FontFile(id) is { } file ? Results.File(file, "font/ttf") : Results.NotFound());
@@ -46,5 +43,11 @@ public static class HelioWeb
         });
 
         return app;
+    }
+
+    private static string Resource(string name)
+    {
+        using var stream = typeof(HelioWeb).Assembly.GetManifestResourceStream(name)!;
+        return new StreamReader(stream).ReadToEnd();
     }
 }

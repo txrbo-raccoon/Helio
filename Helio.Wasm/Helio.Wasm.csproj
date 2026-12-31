@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Description>Runs Helio apps in the browser on WebAssembly: no server, the app paints a canvas through the same client as Helio.Web. Bundles Noto Sans.</Description>
+        <PackageTags>$(PackageTags);web;browser;wasm;webassembly</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <SupportedPlatform Include="browser" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- apps that only reference this package also get Helio.Core's layout generator and targets -->
+      <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" PrivateAssets="none" />
+      <!-- the frame and input code and the browser client are Helio.Web's, so both paint the same -->
+      <Compile Include="..\Helio.Web\Canvas.cs;..\Helio.Web\CommandContext.cs" LinkBase="Shared" />
+      <Content Include="..\Helio.Web\helio.js" Link="wwwroot\helio.js" />
+      <Content Include="..\Helio.Web\NotoSans-Regular.ttf" Link="wwwroot\helio.ttf" />
+      <None Include="..\Helio.Web\licenses\NotoSans-OFL.txt" Pack="true" PackagePath="licenses\NotoSans-OFL.txt" />
+    </ItemGroup>
+
+</Project>

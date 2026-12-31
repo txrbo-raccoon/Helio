@@ -8,7 +8,7 @@ namespace Helio.Web;
 /// <summary>
 /// Records a frame's drawing as JSON commands for the browser client (index.html), instead of drawing it
 /// </summary>
-internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
+internal sealed class CommandContext(Utf8JsonWriter json, ICanvasMetrics metrics) : IRenderContext
 {
     // the browser starts every frame with font 0, the bundled one
     private int _font;
@@ -53,7 +53,7 @@ internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
         if (text.Length == 0 || color.A == 0)
             return;
 
-        var (ascent, font) = ServerMetrics.TextInfo(FontFile, fontSize);
+        var (ascent, font) = metrics.TextInfo(FontFile, fontSize);
         if (font != _font)
         {
             _font = font;
@@ -98,13 +98,13 @@ internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
         json.WriteEndArray();
     }
 
-    public Vector2 MeasureText(string text, int fontSize) => ServerMetrics.MeasureText(FontFile, text, fontSize);
+    public Vector2 MeasureText(string text, int fontSize) => metrics.MeasureText(FontFile, text, fontSize);
 
-    public Vector2? ImageSize(string path) => ServerMetrics.ImageSize(path);
+    public Vector2? ImageSize(string path) => metrics.ImageSize(path);
 
     public void DrawImage(string path, Vector2 position, Vector2 size)
     {
-        if (ServerMetrics.ImageSize(path) is null)
+        if (metrics.ImageSize(path) is null)
             return;
 
         json.WriteStartArray();

@@ -13,6 +13,7 @@ It offers WinForms-style controls (anchoring, docking, menus, data grid, dialogs
 | `Helio.Rendering` | The SDL2 backend, including SDL2, SDL2_ttf and SDL2_image for win-x64, linux-x64 and osx-arm64. |
 | `Helio.Android` | Android apps (`net11.0-android`): derive your activity from `HelioActivity` and return your window from `CreateWindow()`. It brings `Helio.Core`. |
 | `Helio.Web` | Serves a Helio app to browsers from ASP.NET Core: `app.MapHelio(() => new MainWindow())`. Each tab gets its own session; the browser only paints. It brings `Helio.Core`. |
+| `Helio.Wasm` | Runs a Helio app in the browser on WebAssembly, without a server: `HelioWasm.Run(new MainWindow())` in a `Microsoft.NET.Sdk.WebAssembly` project whose `index.html` loads `_content/Helio.Wasm/helio-wasm.js`. It brings `Helio.Core`. |
 | `Helio.Diagnostics` | DevTools for debug builds: press F12 to inspect the live control tree. |
 
 ## Quick start

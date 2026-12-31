@@ -148,56 +148,8 @@ internal sealed class WebSession : IWindowHost, IClipboard
             Guard(() => CloseWindow(window));
     }
 
-    private void Render(WebView view)
-    {
-        foreach (var window in view.Windows)
-            window.IsInvalidated = false;
-
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var json = new Utf8JsonWriter(buffer))
-        {
-            var top = view.Windows[^1];
-            json.WriteStartObject();
-            json.WriteString("k", "frame");
-            json.WriteString("title", view.Windows[0].Title);
-            // the client keeps one history entry per window above the first, so the browser's Back closes them
-            json.WriteNumber("n", view.Windows.Count);
-            json.WriteString("cursor", top.CurrentCursor switch
-            {
-                CursorShape.IBeam => "text",
-                CursorShape.Hand => "pointer",
-                CursorShape.Wait => "wait",
-                CursorShape.Crosshair => "crosshair",
-                CursorShape.SizeWE => "ew-resize",
-                CursorShape.SizeNS => "ns-resize",
-                CursorShape.SizeAll => "move",
-                CursorShape.No => "not-allowed",
-                _ => "default"
-            });
-            json.WriteStartArray("d");
-            var ctx = new CommandContext(json);
-
-            // windows under the last one that fills the view are hidden
-            int first = Math.Max(0, view.Windows.FindLastIndex(x => !x.IsModal));
-            for (int i = first; i < view.Windows.Count; i++)
-            {
-                var window = view.Windows[i];
-                if (i > 0 && window.IsModal)
-                {
-                    ctx.Origin(Vector2.Zero);
-                    ctx.FillRect(Vector2.Zero, view.Viewport, Color.FromArgb(110, 0, 0, 0));
-                }
-
-                ctx.Origin(_placement[window].Offset);
-                window.Draw(ctx);
-            }
-
-            json.WriteEndArray();
-            json.WriteEndObject();
-        }
-
-        view.SetFrame(buffer.WrittenSpan.ToArray());
-    }
+    private void Render(WebView view) =>
+        view.SetFrame(Canvas.Frame(view.Windows, x => _placement[x].Offset, view.Viewport, ServerMetrics.Canvas));
 
     private void Handle(WebView view, JsonDocument document)
     {
@@ -220,16 +172,10 @@ internal sealed class WebSession : IWindowHost, IClipboard
 
     private void Dispatch(WebView view, JsonElement message)
     {
-        var top = view.Windows.LastOrDefault();
-        float F(int i) => message[i].GetSingle();
-        Vector2 Point() => new Vector2(F(1), F(2)) - (top is null ? Vector2.Zero : _placement[top].Offset);
-        KeyModifiers Mods(int i) => (KeyModifiers)message[i].GetInt32();
-        MouseButton Button(int i) => message[i].GetInt32() switch { 1 => MouseButton.Middle, 2 => MouseButton.Right, _ => MouseButton.Left };
-
         switch (message[0].GetString())
         {
             case "r":
-                view.Viewport = Vector2.Max(new Vector2(F(1), F(2)), Vector2.One);
+                view.Viewport = Vector2.Max(new Vector2(message[1].GetSingle(), message[2].GetSingle()), Vector2.One);
                 view.Dark = message[3].GetBoolean();
                 view.Windows.ForEach(Arrange);
                 return;
@@ -240,22 +186,11 @@ internal sealed class WebSession : IWindowHost, IClipboard
                 return;
         }
 
-        if (top is null)
+        if (view.Windows.LastOrDefault() is not { } top || Canvas.Input(top, _placement[top].Offset, message))
             return;
 
         switch (message[0].GetString())
         {
-            case "m": top.HandleMouseMove(Point()); break;
-            case "d": top.HandleMouseDown(Point(), Button(3), Mods(4)); break;
-            case "u": top.HandleMouseUp(Point(), Button(3)); break;
-            case "w": top.HandleMouseWheel(new Vector2(F(1), F(2))); break;
-            case "td": top.HandleTouchDown(Point()); break;
-            case "tm": top.HandleTouchMove(Point()); break;
-            case "tu": top.HandleTouchUp(Point()); break;
-            case "t": top.HandleTextInput(message[1].GetString() ?? ""); break;
-            case "k" when Enum.TryParse(message[1].GetString(), out Key key):
-                top.HandleKeyDown(key, Mods(2));
-                break;
             // the browser's Back, like Android's: the top popup, else the top window (its Closing can refuse); the first stays
             case "back" when top.HasPopups:
                 top.HandleKeyDown(Key.Escape);
@@ -357,20 +292,8 @@ internal sealed class WebSession : IWindowHost, IClipboard
 
     public void Close(Window window)
     {
-        if (_placement.ContainsKey(window) && ConfirmTree(window))
+        if (_placement.ContainsKey(window) && Canvas.ConfirmClosing(window, _placement.Keys))
             CloseWindow(window);
-    }
-
-    // the window and every window it owns, deepest first, must agree; one refusal keeps them all open
-    private bool ConfirmTree(Window window)
-    {
-        foreach (var owned in _placement.Keys.Where(x => x.Owner == window).ToArray())
-        {
-            if (!ConfirmTree(owned))
-                return false;
-        }
-
-        return window.ConfirmClosing();
     }
 
     private void CloseWindow(Window window)

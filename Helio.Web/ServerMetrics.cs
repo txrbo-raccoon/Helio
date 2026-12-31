@@ -12,6 +12,18 @@ namespace Helio.Web;
 /// </summary>
 internal static class ServerMetrics
 {
+    private sealed class Adapter : ICanvasMetrics
+    {
+        public Vector2 MeasureText(string font, string text, int size) => ServerMetrics.MeasureText(font, text, size);
+        public (int Ascent, int FontId) TextInfo(string font, int size) => ServerMetrics.TextInfo(font, size);
+        public Vector2? ImageSize(string path) => ServerMetrics.ImageSize(path);
+    }
+
+    /// <summary>
+    /// These metrics for <see cref="CommandContext"/>
+    /// </summary>
+    public static readonly ICanvasMetrics Canvas = new Adapter();
+
     private static readonly Lock Gate = new();
     private static readonly Dictionary<(string Path, int Size), nint> Fonts = [];
     private static readonly Dictionary<(string Path, string Text, int Size), int> Widths = [];

@@ -17,6 +17,7 @@
       <!-- apps that only reference this package also get Helio.Core's layout generator and targets -->
       <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" PrivateAssets="none" />
       <EmbeddedResource Include="index.html" LogicalName="index.html" />
+      <EmbeddedResource Include="helio.js" LogicalName="helio.js" />
       <EmbeddedResource Include="NotoSans-Regular.ttf" LogicalName="helio.ttf" />
       <None Include="licenses\*" Pack="true" PackagePath="licenses\" />
     </ItemGroup>

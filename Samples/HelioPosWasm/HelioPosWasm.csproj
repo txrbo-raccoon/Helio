@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!-- HelioPos running in the browser on WebAssembly, its sources and layouts unchanged -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>HelioPos</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Helio.Wasm\Helio.Wasm.csproj" />
+      <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="..\HelioPos\*.cs" Exclude="..\HelioPos\Program.cs" LinkBase="HelioPos" />
+      <AdditionalFiles Include="..\HelioPos\*.helio.xml" />
+      <!-- index.html's data-files copies Pos.css into WebAssembly's file system for File.ReadAllText; the browser loads images itself -->
+      <Content Include="..\HelioPos\Pos.css" Link="wwwroot\Pos.css" />
+      <Content Include="..\..\Tests\SampleHelioApp\logo.png" Link="wwwroot\logo.png" />
+    </ItemGroup>
+
+</Project>
