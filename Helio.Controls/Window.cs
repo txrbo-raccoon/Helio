@@ -30,6 +30,19 @@ public class Window : Panel
     /// </summary>
     public string Icon { get; set; } = "";
 
+    /// <summary>
+    /// TTF file for this window's text, through <see cref="Assets"/>; empty, or a file that can't be read, uses the default font
+    /// </summary>
+    public string FontFile { get; set; } = "";
+
+    // a hosted window (the designer canvas) shares its host's measurer, so the host's font comes back afterwards
+    private string UseFont(ITextMeasurer text)
+    {
+        var previous = text.FontFile;
+        text.FontFile = FontFile.Length > 0 ? Assets.Resolve(FontFile) : "";
+        return previous;
+    }
+
     public ThemeMode ThemeMode { get; set; } = ThemeMode.Light;
 
     /// <summary>
@@ -235,7 +248,9 @@ public class Window : Panel
         if (TextMeasurer is not null)
         {
             CreateStyleEngine().Apply(popup);
+            var font = UseFont(TextMeasurer);
             _popupLayer.OnLayout(TextMeasurer);
+            TextMeasurer.FontFile = font;
         }
     }
 
@@ -309,6 +324,7 @@ public class Window : Panel
 
     protected internal override void OnLayout(ITextMeasurer text)
     {
+        var font = UseFont(text);
         // styles first: they can change font sizes, which layout measures
         var styles = CreateStyleEngine();
         styles.Apply(this);
@@ -320,6 +336,7 @@ public class Window : Panel
 
         base.OnLayout(text);
         _popupLayer.OnLayout(text);
+        text.FontFile = font;
     }
 
     private const float ToolTipDelay = 0.5f;
@@ -441,12 +458,14 @@ public class Window : Panel
     protected internal override void OnDraw(IRenderContext ctx)
     {
         OnLayout(ctx);
+        var font = UseFont(ctx);
         base.OnDraw(ctx);
         _popupLayer.Draw(ctx);
         DrawErrorHint(ctx);
         DrawToolTip(ctx);
         DrawToast(ctx);
         DrawOverlay?.Invoke(ctx);
+        ctx.FontFile = font;
     }
 
     /// <summary>

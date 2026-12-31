@@ -20,10 +20,13 @@ internal sealed class WebSession : IWindowHost, IClipboard
 {
     private sealed class Measurer : ITextMeasurer
     {
-        public Vector2 MeasureText(string text, int fontSize) => ServerMetrics.MeasureText(text, fontSize);
+        public string FontFile { get; set; } = "";
+
+        public Vector2 MeasureText(string text, int fontSize) => ServerMetrics.MeasureText(FontFile, text, fontSize);
     }
 
-    private static readonly Measurer TextMeasurer = new();
+    // stateful (FontFile), so one per session, used only on its UI thread
+    private readonly Measurer _measurer = new();
     private static readonly ConcurrentDictionary<string, WebSession> Sessions = new();
 
     // the popups' key to join this session, so it must not be guessable
@@ -311,7 +314,7 @@ internal sealed class WebSession : IWindowHost, IClipboard
         Arrange(window);
         window.Host = this;
         window.Clipboard = this;
-        window.TextMeasurer = TextMeasurer;
+        window.TextMeasurer = _measurer;
         window.PerformLayout();
         window.OnCreate();
     }

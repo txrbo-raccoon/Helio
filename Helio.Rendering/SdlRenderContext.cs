@@ -60,7 +60,9 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     }
 
     private nint _renderer;
-    private readonly Dictionary<int, nint> _fonts = [];
+    private readonly Dictionary<(string Path, int Size), nint> _fonts = [];
+    // font files that failed to open, so they fall back to FontPath without retrying every frame
+    private readonly HashSet<string> _badFonts = [];
     private readonly Stack<SDL_Rect> _clips = new();
     // texture 0 marks a path that failed, so it isn't retried every frame
     private readonly Dictionary<string, (nint Texture, int Width, int Height)> _images = [];
@@ -76,7 +78,7 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     }
 
     private const int MaxTexts = 1024;
-    private readonly Dictionary<(string Text, int Size), TextEntry> _texts = [];
+    private readonly Dictionary<(string Font, string Text, int Size), TextEntry> _texts = [];
     private long _frame;
 
     /// <summary>
@@ -89,6 +91,11 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
     /// </summary>
     // not SDL's viewport: SDL rewrites finger coordinates with it, on Android from another thread and so even mid-frame
     public Vector2 Origin { get; set; }
+
+    /// <inheritdoc />
+    public string FontFile { get; set; } = "";
+
+    private string CurrentFont => FontFile.Length > 0 && !_badFonts.Contains(FontFile) ? FontFile : FontPath;
 
     public SdlRenderContext(nint renderer) => SetRenderer(renderer);
 
@@ -177,12 +184,14 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
 
     private TextEntry Text(string text, int size)
     {
-        if (!_texts.TryGetValue((text, size), out var entry))
+        var font = GetFont(size);
+        var key = (CurrentFont, text, size);
+        if (!_texts.TryGetValue(key, out var entry))
         {
             entry = new TextEntry();
             if (text.Length > 0)
-                SDL_ttf.TTF_SizeUTF8(GetFont(size), text, out entry.Width, out _);
-            _texts[(text, size)] = entry;
+                SDL_ttf.TTF_SizeUTF8(font, text, out entry.Width, out _);
+            _texts[key] = entry;
         }
 
         entry.LastUsed = _frame;
@@ -307,14 +316,22 @@ public sealed class SdlRenderContext : IRenderContext, IDisposable
 
     private nint GetFont(int size)
     {
-        if (_fonts.TryGetValue(size, out var font))
+        var path = CurrentFont;
+        if (_fonts.TryGetValue((path, size), out var font))
             return font;
 
-        font = SDL_ttf.TTF_OpenFont(FontPath, size);
-        if (font == 0)
-            throw new InvalidOperationException($"Couldn't open font '{FontPath}' at size {size}: {SDL_GetError()}");
+        font = SDL_ttf.TTF_OpenFont(path, size);
+        if (font == 0 && path != FontPath)
+        {
+            // an app's font that can't be read shows the default one instead of stopping the app
+            _badFonts.Add(path);
+            return GetFont(size);
+        }
 
-        _fonts[size] = font;
+        if (font == 0)
+            throw new InvalidOperationException($"Couldn't open font '{path}' at size {size}: {SDL_GetError()}");
+
+        _fonts[(path, size)] = font;
         return font;
     }
 

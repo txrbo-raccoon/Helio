@@ -1,5 +1,4 @@
 using Helio.Controls;
-using Helio.Rendering;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -23,9 +22,8 @@ public static class HelioWeb
             return Results.Text(new StreamReader(page).ReadToEnd(), "text/html; charset=utf-8");
         });
 
-        // the browser draws with the very font the server measures with
-        // shortcut: serves the system font file, which may not be licensed for redistribution; ship an open font before going public
-        app.MapGet("/helio.ttf", () => Results.File(SdlRenderContext.FontPath, "font/ttf"));
+        // the browser draws with the very font files the server measures with: the bundled Noto Sans or a window's FontFile
+        app.MapGet("/font/{id:int}", (int id) => ServerMetrics.FontFile(id) is { } file ? Results.File(file, "font/ttf") : Results.NotFound());
 
         app.MapGet("/asset", (string p) => ServerMetrics.ImageFile(p) is { } file ? Results.File(file) : Results.NotFound());
 

@@ -19,7 +19,15 @@ internal sealed class FakeRenderContext : IRenderContext
     {
         Calls++;
         Texts.Add((text, position));
+        TextFonts.Add(FontFile);
     }
+
+    public string FontFile { get; set; } = "";
+
+    /// <summary>
+    /// The font each entry of <see cref="Texts"/> was drawn with
+    /// </summary>
+    public List<string> TextFonts { get; } = [];
     public Vector2 MeasureText(string text, int fontSize) => new(text.Length * 8, fontSize);
 
     public List<(string Text, Vector2 Position)> Texts { get; } = [];

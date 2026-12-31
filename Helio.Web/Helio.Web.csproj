@@ -1,18 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- experiment: runs Helio windows on the server and paints them in a browser canvas over a WebSocket -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <IsPackable>false</IsPackable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <!-- compiles the MapGet lambdas instead of binding them by reflection -->
+        <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Description>Serves Helio apps to browsers: the windows run on the server (ASP.NET Core) and a canvas client paints them over a WebSocket. Bundles Noto Sans.</Description>
+        <PackageTags>$(PackageTags);web;browser;aspnetcore;websocket</PackageTags>
     </PropertyGroup>
 
     <ItemGroup>
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
-      <ProjectReference Include="..\Helio.Controls\Helio.Controls.csproj" />
+      <!-- apps that only reference this package also get Helio.Core's layout generator and targets -->
+      <ProjectReference Include="..\Helio.Core\Helio.Core.csproj" PrivateAssets="none" />
       <EmbeddedResource Include="index.html" LogicalName="index.html" />
+      <EmbeddedResource Include="NotoSans-Regular.ttf" LogicalName="helio.ttf" />
+      <None Include="licenses\*" Pack="true" PackagePath="licenses\" />
     </ItemGroup>
 
 </Project>

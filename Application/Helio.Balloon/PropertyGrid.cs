@@ -146,6 +146,8 @@ public class PropertyGrid : ScrollPanel
             {
                 case "Icon" or "Image" or "Source":
                     return FileButton("Choose image", ImageExtensions, Set);
+                case "FontFile":
+                    return FileButton("Choose font", [".ttf", ".otf"], Set);
                 case "StylesheetFiles":
                     // a list: the chosen file goes last, where it wins ties
                     return FileButton("Add stylesheet", [".css"], path =>

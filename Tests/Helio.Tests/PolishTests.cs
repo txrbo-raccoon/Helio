@@ -197,4 +197,22 @@ public class LocalizationTests
             File.Delete(file);
         }
     }
+
+    [Fact]
+    public void FontFile_DrawsWindowText_AndHostedWindowGivesTheHostsFontBack()
+    {
+        var font = Path.GetFullPath("canvas-font.ttf");
+        var host = new Window { Size = new(400, 300), FontFile = "" };
+        var hosted = new Window { Size = new(200, 100), FontFile = font };
+        hosted.Add(new Label { Text = "inner" });
+        host.Add(hosted);
+        host.Add(new Label { Text = "outer", Position = new(0, 150) });
+
+        var ctx = new FakeRenderContext();
+        host.Draw(ctx);
+
+        Assert.Equal(font, ctx.TextFonts[ctx.Texts.FindIndex(x => x.Text == "inner")]);
+        Assert.Equal("", ctx.TextFonts[ctx.Texts.FindIndex(x => x.Text == "outer")]);
+        Assert.Equal("", ctx.FontFile);
+    }
 }

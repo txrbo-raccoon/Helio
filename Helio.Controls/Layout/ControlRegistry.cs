@@ -117,6 +117,7 @@ public sealed class ControlRegistry
         registry.Register(() => new Window())
             .Property("Title", c => c.Title, (c, v) => c.Title = v)
             .Property("Icon", c => c.Icon, (c, v) => c.Icon = v)
+            .Property("FontFile", c => c.FontFile, (c, v) => c.FontFile = v)
             .Property("ThemeMode", c => c.ThemeMode, (c, v) => c.ThemeMode = v)
             .Property("StylesheetFiles", c => c.StylesheetFiles, (c, v) => c.StylesheetFiles = v)
             .Property("TouchMode", c => c.TouchMode, (c, v) => c.TouchMode = v)

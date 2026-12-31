@@ -1,14 +1,13 @@
 <!DOCTYPE html>
-<html lang="es">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Helio</title>
 <style>
-  @font-face { font-family: helio; src: url(helio.ttf); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #777; }
   canvas { display: block; outline: none; touch-action: none; }
-  #status { position: fixed; inset: 0; display: none; place-items: center; font: 18px sans-serif; color: #fff; background: #0008; }
+  #status { position: fixed; inset: 0; display: none; place-items: center; font: 18px sans-serif; color: #fff; background: #0008; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -23,7 +22,7 @@ let session = params.get('s');
 const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'
   + (popup ? `?s=${encodeURIComponent(session)}&w=${encodeURIComponent(params.get('w'))}` : ''));
 const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
-const colors = new Map(), images = new Map();
+const colors = new Map(), images = new Map(), fonts = new Map();
 let last = null, depth = 0, skipPop = false;
 
 function color(c) {
@@ -43,12 +42,22 @@ function image(path) {
   return img;
 }
 
+// the server's font files by id (0 is the bundled one); text drawn before one loads is redrawn when it arrives
+function font(id) {
+  let name = fonts.get(id);
+  if (!name) {
+    fonts.set(id, name = 'helio' + id);
+    new FontFace(name, `url(font/${id})`).load().then(f => { document.fonts.add(f); last && draw(last); });
+  }
+  return name;
+}
+
 function draw(frame) {
   const dpr = devicePixelRatio || 1;
   g.reset();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.textBaseline = 'alphabetic';
-  let x = 0, y = 0;
+  let x = 0, y = 0, family = font(0);
   for (const c of frame.d) {
     switch (c[0]) {
       case 'o': x = c[1]; y = c[2]; break;
@@ -56,7 +65,8 @@ function draw(frame) {
       // SDL outlines the pixels inside the rectangle; half-pixel offsets keep canvas lines crisp
       case 'r': g.strokeStyle = color(c[5]); g.lineWidth = 1; g.strokeRect(x + c[1] + .5, y + c[2] + .5, c[3] - 1, c[4] - 1); break;
       case 'l': g.strokeStyle = color(c[5]); g.lineWidth = 1; g.beginPath(); g.moveTo(x + c[1] + .5, y + c[2] + .5); g.lineTo(x + c[3] + .5, y + c[4] + .5); g.stroke(); break;
-      case 't': g.fillStyle = color(c[4]); g.font = c[5] + 'px helio'; g.fillText(c[1], x + c[2], y + c[3]); break;
+      case 'F': family = font(c[1]); break;
+      case 't': g.fillStyle = color(c[4]); g.font = c[5] + 'px ' + family; g.fillText(c[1], x + c[2], y + c[3]); break;
       case 'c': g.save(); g.beginPath(); g.rect(x + c[1], y + c[2], c[3], c[4]); g.clip(); break;
       case 'p': g.restore(); break;
       case 'i': { const img = image(c[1]); if (img.complete && img.naturalWidth) g.drawImage(img, x + c[2], y + c[3], c[4], c[5]); break; }
@@ -80,7 +90,10 @@ function resize() {
   send(['r', innerWidth, innerHeight, matchMedia('(prefers-color-scheme: dark)').matches]);
 }
 
+// shortcut: English and Spanish only, a text table when apps need other languages
+const es = navigator.language.startsWith('es');
 function showStatus(text) { banner.textContent = text; banner.style.display = 'grid'; }
+banner.onclick = () => location.reload();
 
 ws.onopen = resize;
 ws.onmessage = e => {
@@ -93,9 +106,9 @@ ws.onmessage = e => {
     // blocked: the server stacks that window in this tab instead
     if (!win) send(['inline', m.id]);
   }
-  else if (m.k === 'end') popup ? close() : showStatus('La aplicación se ha cerrado');
+  else if (m.k === 'end') popup ? close() : showStatus(es ? 'La aplicación se ha cerrado. Toca para abrirla de nuevo.' : 'The app has closed. Tap to open it again.');
 };
-ws.onclose = () => banner.style.display === 'grid' || showStatus('Desconectado del servidor');
+ws.onclose = () => banner.style.display === 'grid' || showStatus(es ? 'Desconectado del servidor. Toca para reconectar.' : 'Disconnected from the server. Tap to reconnect.');
 addEventListener('resize', resize);
 addEventListener('popstate', () => {
   if (skipPop) { skipPop = false; return; }
@@ -103,7 +116,6 @@ addEventListener('popstate', () => {
   send(['back']);
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', resize);
-document.fonts.load('14px helio').then(() => last && draw(last));
 
 // Helio's KeyModifiers: Shift 1, Control 2 (Command on macOS), Alt 4
 const mods = e => (e.shiftKey ? 1 : 0) | (e.ctrlKey || e.metaKey ? 2 : 0) | (e.altKey ? 4 : 0);

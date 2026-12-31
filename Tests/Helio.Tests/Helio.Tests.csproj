@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\Helio.Diagnostics\Helio.Diagnostics.csproj" />
     <ProjectReference Include="..\..\Application\Helio.Balloon\Helio.Balloon.csproj" />
     <ProjectReference Include="..\..\Samples\HelioPos\HelioPos.csproj" />
+    <ProjectReference Include="..\..\Helio.Web\Helio.Web.csproj" />
     <!-- analyzer for the real build pipeline, assembly reference for driving it in-memory -->
     <ProjectReference Include="..\..\Helio.Generators\Helio.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
   </ItemGroup>

@@ -10,6 +10,11 @@ namespace Helio.Web;
 /// </summary>
 internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
 {
+    // the browser starts every frame with font 0, the bundled one
+    private int _font;
+
+    public string FontFile { get; set; } = "";
+
     private static float R(float v) => MathF.Round(v, 2);
 
     private void Rect(string op, Vector2 position, Vector2 size)
@@ -48,11 +53,21 @@ internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
         if (text.Length == 0 || color.A == 0)
             return;
 
+        var (ascent, font) = ServerMetrics.TextInfo(FontFile, fontSize);
+        if (font != _font)
+        {
+            _font = font;
+            json.WriteStartArray();
+            json.WriteStringValue("F");
+            json.WriteNumberValue(font);
+            json.WriteEndArray();
+        }
+
         json.WriteStartArray();
         json.WriteStringValue("t");
         json.WriteStringValue(text);
         json.WriteNumberValue(R(position.X));
-        json.WriteNumberValue(R(position.Y) + ServerMetrics.Ascent(fontSize));
+        json.WriteNumberValue(R(position.Y) + ascent);
         json.WriteNumberValue(color.ToArgb());
         json.WriteNumberValue(fontSize);
         json.WriteEndArray();
@@ -83,7 +98,7 @@ internal sealed class CommandContext(Utf8JsonWriter json) : IRenderContext
         json.WriteEndArray();
     }
 
-    public Vector2 MeasureText(string text, int fontSize) => ServerMetrics.MeasureText(text, fontSize);
+    public Vector2 MeasureText(string text, int fontSize) => ServerMetrics.MeasureText(FontFile, text, fontSize);
 
     public Vector2? ImageSize(string path) => ServerMetrics.ImageSize(path);
 
