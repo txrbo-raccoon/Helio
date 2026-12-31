@@ -32,7 +32,7 @@ Long-term goals, in order: anchoring (done) → XML layout format (done) → a v
 | `Samples/BalloonWeb` | The Balloon designer over `Helio.Web`, its sources unchanged (`BalloonWeb [file.helio.xml]`). Its `FileDialog` browses the server's disk: localhost only. |
 | `Tests/PosBenchmark` | Frame-time benchmark: a POS sales screen (60 product buttons with images, 40-line ticket `DataGrid`, total, pay button) drawn 300 times in a tight loop (layout + draw + present). `SDL_RENDER_DRIVER=software` simulates a machine without a GPU. |
 
-Shared NuGet metadata lives in `Directory.Build.props` (version 1.0.0).
+Shared NuGet metadata lives in `Directory.Build.props` (version 1.1.0).
 
 ## Commands
 

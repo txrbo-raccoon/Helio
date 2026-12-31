@@ -12,6 +12,7 @@ This guide covers how to use Helio in an application. For an overview of the pro
 - [Input: keyboard, mouse and touch](#input)
 - [Popups, menus and message boxes](#popups-menus-and-message-boxes)
 - [Controls reference](#controls-reference)
+- [Targets: web, WebAssembly and Android](#targets-web-webassembly-and-android)
 - [Localization](#localization)
 - [Scaling, fullscreen and monitors](#scaling-fullscreen-and-monitors)
 - [Frames (reusable layouts)](#frames)
@@ -23,7 +24,37 @@ This guide covers how to use Helio in an application. For an overview of the pro
 
 ## Project setup
 
-Reference `Helio.Core`. It brings the controls, the SDL2 renderer with its native libraries, and the layout source generator, and it compiles every `*.helio.xml` in the project automatically:
+The simplest setup is **`Helio.Sdk`**: one project file for every target. It picks the right .NET SDK and Helio package from `HelioTarget`, and compiles every `*.helio.xml` in the project:
+
+```xml
+<Project Sdk="Helio.Sdk/1.1.0">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- files the app reads (stylesheets, images, texts) reach every target -->
+        <None Include="App.css;img\*.png" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>
+```
+
+```csharp
+// Program.cs: the same on every target
+new Helio.Core.HelioApp().Run(() => new MyApp.MainWindow());
+```
+
+| `HelioTarget` | Builds | Command |
+|---|---|---|
+| `desktop` (default) | A desktop executable (`Helio.Core`), NativeAOT on publish | `dotnet run` |
+| `web` | An ASP.NET Core server that serves the app to browsers (`Helio.Web`) | `dotnet run -p:HelioTarget=web` |
+| `wasm` | A static WebAssembly site in `wwwroot` (`Helio.Wasm`) | `dotnet publish -c Release -p:HelioTarget=wasm` |
+| `android` | An APK (`Helio.Android`; needs the `android` workload) | `dotnet build -p:HelioTarget=android -p:AndroidSdkDirectory=<sdk>` |
+
+Each target keeps its own `obj/<target>` and `bin/<target>` folders, so switching doesn't clash. See [Targets](#targets-web-webassembly-and-android) for what each one does with your files.
+
+**Without the SDK.** For a desktop app, a plain project works too:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -35,24 +66,25 @@ Reference `Helio.Core`. It brings the controls, the SDL2 renderer with its nativ
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Helio.Core" Version="1.0.0" />
+        <PackageReference Include="Helio.Core" Version="1.1.0" />
         <!-- optional: F12 inspector in debug builds -->
-        <PackageReference Include="Helio.Diagnostics" Version="1.0.0" />
+        <PackageReference Include="Helio.Diagnostics" Version="1.1.0" />
     </ItemGroup>
 </Project>
 ```
 
-The packages aren't on nuget.org yet. Build them with `dotnet pack Helio.sln -c Release -o <folder>` and add that folder as a package source in a `nuget.config`. Set `<HelioLayouts>false</HelioLayouts>` if you'd rather list your layouts as `AdditionalFiles` yourself.
+`Helio.Core` brings the controls, the SDL2 renderer with its native libraries (copied to the output from `runtimes/<rid>/native/`), and the layout generator. Set `<HelioLayouts>false</HelioLayouts>` if you'd rather list your layouts as `AdditionalFiles` yourself. To build the packages yourself, run `make nuget` (or `dotnet pack Helio.sln -c Release -o <folder>`) and add the folder as a package source in a `nuget.config`.
 
-To work against the source instead, use project references: `Helio.Core`, plus `Helio.Generators` with `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`, plus `<AdditionalFiles Include="**\*.helio.xml" />`.
+**Against the source.** Inside this repository, samples import the SDK by path and set `HelioRepoRoot`, which switches the packages to project references; see `Samples/HelioPos/HelioPos.csproj`.
 
-The native SDL2, SDL2_ttf and SDL2_image libraries are copied to the output from `Helio.Rendering/runtimes/<rid>/native/`.
-
-| Project | Use it for |
+| Package | Use it for |
 |---|---|
-| `Helio.Core` | Apps: `HelioApp`, `HelioRuntime`. It brings in `Helio.Controls` and `Helio.Rendering`. |
+| `Helio.Sdk` | One app project for every target. |
+| `Helio.Core` | Desktop apps: `HelioApp`, `HelioRuntime`. It brings in `Helio.Controls` and `Helio.Rendering`. |
 | `Helio.Controls` | Custom controls and libraries. It doesn't depend on SDL. |
-| `Helio.Generators` | Compiling `*.helio.xml` (analyzer reference only). |
+| `Helio.Android` | The Android host. |
+| `Helio.Web` | Serving an app to browsers from ASP.NET Core. |
+| `Helio.Wasm` | Running an app in the browser on WebAssembly. |
 | `Helio.Diagnostics` | DevTools in debug builds. |
 
 ## Application and windows
@@ -60,10 +92,10 @@ The native SDL2, SDL2_ttf and SDL2_image libraries are copied to the output from
 ```csharp
 using Helio.Core;
 
-new HelioApp().Run(new MainWindow());
+new HelioApp().Run(() => new MainWindow());
 ```
 
-`HelioApp.Run` opens the window and runs the event loop on the calling thread until every window is closed. On macOS it must be the main thread. For more control, use `HelioRuntime` directly: `Open(window)`, `Run()`, or `Start()` + `Join()` to run it on its own thread, and `Stop()`. Unhandled exceptions go to `HelioRuntime.UnhandledException`; with no subscriber they stop the runtime.
+`HelioApp.Run` opens the window and runs the event loop on the calling thread until every window is closed. Pass a factory (`() => new MainWindow()`) rather than a window: the `web` target makes one window per browser tab. `Run(window)` also works on the desktop, Android and WebAssembly. On macOS it must be the main thread. For more control, use `HelioRuntime` directly: `Open(window)`, `Run()`, or `Start()` + `Join()` to run it on its own thread, and `Stop()`. Unhandled exceptions go to `HelioRuntime.UnhandledException`; with no subscriber they stop the runtime.
 
 `Window` is the root of a control tree. Useful members:
 
@@ -264,6 +296,8 @@ TextBox:invalid { border-color: var(--error); }
 
 **Themes:** `ThemeMode` is `Light`, `Dark` or `System`, and `IsDarkMode` gives the result. `System` follows the OS setting on Windows, macOS and GNOME. Redefine the default variables (`--background`, `--surface`, `--control`, `--text`, `--accent`, ...) in a later `:root` to rebrand the theme.
 
+**Fonts:** `Window.FontFile` is a `.ttf`/`.otf` path, relative to the app, for the window's text. An empty or unreadable path uses the default font. On the desktop, the default font is a system one (Segoe UI on Windows, DejaVu/Noto/Liberation Sans on Linux). The browser targets use the bundled Noto Sans. There is one font per window, with no bold or per-control fonts.
+
 **Errors:** a bad stylesheet file is skipped and listed in `Window.StylesheetErrors`. `Stylesheet.Parse` throws a `StylesheetException` with the line number.
 
 ## Input
@@ -346,6 +380,49 @@ window.ShowToast("Saved");                             // goes away by itself, t
 - Header clicks sort, and dragging a header edge resizes the column.
 - F2, typing or clicking the current cell starts editing. Enter and Tab commit, Escape cancels.
 - Only the visible rows are drawn, so 100k rows stay smooth.
+
+## Targets: web, WebAssembly and Android
+
+The app's code doesn't change between targets: the generator registers the right host for `HelioApp`, chosen by `HelioTarget`. What changes is how windows appear and where files live.
+
+**Files.** Read files through paths relative to the app (`StylesheetFiles="App.css"`, `Source="img/logo.png"`, `Localization.Load("", "Strings.txt")`). Declare them as `None` items with `CopyToOutputDirectory`, and each target puts them where `Assets` finds them:
+
+| Target | Where files go |
+|---|---|
+| `desktop`, `web` | Next to the executable. |
+| `wasm` | Served from `wwwroot`. Files the app reads with `File` (not images or fonts) are also embedded and written into the in-memory file system at startup. Changes aren't saved. |
+| `android` | Packed into the APK's `assets/helio/` and copied to the app's files on the first start after an install or update. Keep your own data somewhere else: that folder is replaced. |
+
+### Web (`Helio.Web`)
+
+The server runs the app; the browser only draws frames and sends input back over a WebSocket.
+- **Sessions.** Each tab gets its own session, with its own UI thread and windows.
+- **Windows.** The first window fills the tab. Other windows open in browser popups, and modal dialogs are centered over their owner. If the browser blocks a popup, the window is stacked in the tab instead.
+- **Back.** The browser's Back button closes the top window.
+- **Text.** It's measured on the server, and the browser draws with the same font files.
+- **Your own server.** Without the SDK, call `app.MapHelio(() => new MainWindow())` in an ASP.NET Core app.
+- **Security.** Everything the app can reach on the server, a visitor can reach through it. A file dialog, for example, browses the server's disk.
+
+### WebAssembly (`Helio.Wasm`)
+
+The whole app runs in the browser, with no server: publish and serve `wwwroot` as static files.
+- **Windows.** Every window is stacked in the page, and modal ones are centered.
+- **Size.** A minimal app is about 2.3 MB brotli, plus the 620 KB font.
+- **Speed.** It runs on the .NET interpreter (no wasm AOT), so heavy screens are slower than on the desktop.
+- **`index.html`.** The SDK provides a default one unless the project has its own.
+- **No server.** Code that needs one (databases, local disk) has to go through HTTP.
+
+### Android (`Helio.Android`)
+
+The SDK generates the launcher activity, which runs your `Main` once and opens its window.
+- **Windows.** Windows fill the screen, and modal ones are centered over a dimmed background.
+- **Back.** Back closes the top popup, then the top window.
+- **Scale.** `Window.Scale` defaults to the screen density.
+- **Project properties.**
+  - `ApplicationId` defaults to `dev.helio.<project name>`; set it to your own.
+  - `HelioOrientation` = `Landscape` or `Portrait` locks the orientation.
+  - `HelioAndroidActivity=false` turns the generated activity off, for apps that write their own `HelioActivity` subclass (see `Samples/HelioPosMobile`).
+- **Running on a device.** To install a Debug build with `adb`, add `-p:EmbedAssembliesIntoApk=true -p:RuntimeIdentifier=android-arm64`.
 
 ## Localization
 
@@ -448,6 +525,7 @@ runtime.Invoke(() => status.Text = "Done");
 - **CSS.** No `rgb()`/`rgba()` colors, inheritance, `>` or sibling combinators, or `!important`.
 - **Windows-only behavior.** Owned windows stay above their owner, and DPI scale is detected automatically, only on Windows.
 - **`TextBox`.** No undo, no double-click word selection, and no scrollbar in multiline mode.
-- **Platform testing.** Linux x64 was only tested in WSL; macOS arm64 hasn't run on a real Mac.
+- **Platform testing.** macOS arm64 hasn't run on a real Mac.
+- **Browsers.** `web` sends every frame over the network, so it needs a good connection. `wasm` runs on the interpreter. Neither has IME or accessibility.
 
 Search the source for `shortcut:` to list every known deliberate limitation.
